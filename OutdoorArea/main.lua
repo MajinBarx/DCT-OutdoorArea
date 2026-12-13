@@ -132,7 +132,7 @@ local GROUND, STEEL, YELLOW = { 0.16, 0.17, 0.18 }, { 0.32, 0.35, 0.38 }, { 0.9,
 -- Scenery -----------------------------------------------------------------------------
 -- A painted dome instead of the engine's sky atmosphere: that one would also tint the sunlight in the hall.
 
-local SKY, CLOUD, GRASS, BLADE = { 0.10, 0.30, 0.50 }, { 0.95, 0.97, 1 }, { 0.14, 0.32, 0.07 }, { 0.18, 0.42, 0.08 }
+local SKY, CLOUD, GRASS, BLADE = { 0.16, 0.45, 0.78 }, { 0.95, 0.97, 1 }, { 0.14, 0.32, 0.07 }, { 0.18, 0.42, 0.08 }
 local DOME = { x = 1000, y = -200, r = 13000 }
 
 -- A shape without collision or shadow that other things are not lit by. paint: one material shared by many shapes.
@@ -157,7 +157,7 @@ end
 
 local function build_scenery()
   local function paint(c) return { c[1], c[2], c[3] } end
-  local cloud, grass, blade = paint(CLOUD), paint(GRASS), paint(BLADE)
+  local sky, cloud, grass, blade = paint(SKY), paint(CLOUD), paint(GRASS), paint(BLADE)
 
   local seed = 7                                        -- the same clouds and grass every time
   local function random(a, b)
@@ -194,13 +194,34 @@ local function build_scenery()
     end
   end
 
-  -- The inside of a sphere gets no light. The engine's material for screens in the world glows by itself and
-  -- is visible from both sides.
-  local dome = shape("Sphere", DOME.x, DOME.y, 0, { DOME.r * 2, DOME.r * 2, DOME.r * 2 }, paint(SKY))
-  local glow = dome:CreateDynamicMaterialInstance(0,
-    class("/Engine/EngineMaterials/Widget3DPassThrough_Opaque.Widget3DPassThrough_Opaque"), FName("None"))
-  glow:SetTextureParameterValue(FName("SlateUI"), class("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"))
-  glow:SetVectorParameterValue(FName("TintColorAndOpacity"), { R = SKY[1], G = SKY[2], B = SKY[3], A = 1 })
+  -- The inside of a sphere stays black, so the dome is made of plates that face the yard. Their own lamp in
+  -- the middle lights nothing but them: they share a lighting channel that the game's things are not in.
+  local step = 18
+  local half = math.tan(math.rad(step / 2))
+  for e = 0, 90, step do
+    local up = math.rad(e)
+    local n = e == 90 and 1 or math.ceil(360 / step * math.cos(up))
+    local low = math.cos(math.rad(math.max(0, e - step / 2))) / math.cos(math.rad(step / 2))
+    local w = e == 90 and half or math.tan(math.pi / n) * low
+    for k = 1, n do
+      local yaw = 360 * k / n
+      local a = math.rad(yaw)
+      local plate = shape("Cube", DOME.x + DOME.r * math.cos(up) * math.cos(a), DOME.y + DOME.r * math.cos(up) * math.sin(a),
+        DOME.r * math.sin(up), { 100, 2.1 * w * DOME.r, 2.1 * half * DOME.r }, sky, { Pitch = e, Yaw = yaw, Roll = 0 })
+      plate:SetLightingChannels(false, false, true)
+    end
+  end
+  local lamp = spawn("/Script/Engine.PointLight", DOME.x, DOME.y, 0).PointLightComponent
+  lamp:SetMobility(2)
+  lamp:SetLightingChannels(false, false, true)          -- first, so it never shines into the hall
+  lamp:SetAffectTranslucentLighting(false)
+  lamp:SetAffectGlobalIllumination(false)
+  lamp:SetIndirectLightingIntensity(0)
+  lamp:SetVolumetricScatteringIntensity(0)
+  lamp:SetSpecularScale(0)
+  lamp:SetCastShadows(false)
+  lamp:SetAttenuationRadius(DOME.r * 3)
+  lamp:SetIntensity(8000000)
 end
 
 local function build_fence(x1, y1, x2, y2)
