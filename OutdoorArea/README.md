@@ -32,6 +32,8 @@ Tested in single player with the game version of 13 December 2026 (1.0.1, build 
 cables, saving and loading. Racks are refused outside. One save was moved through all four halls, from the garage to the
 Datacenter Hall, and the doorway opened in each of them.
 
+The doorway was improved after the test in all four halls. Since then it was only tested in the Datacenter Hall.
+
 **Not tested:** whether staff can reach the yard. They probably can't, because their walking area ends just behind the hall.
 Then you have to do repairs outside yourself.
 
