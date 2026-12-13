@@ -345,11 +345,11 @@ local function build_offer()
   for z = 28, DOOR.height - 10, 28 do plate(995.4, a, z, b, z + 2, dark) end
   plate(994, a - 12, FLOOR, a, DOOR.height, yellow)
   plate(994, b, FLOOR, b + 12, DOOR.height, yellow)
-  plate(994, a - 12, DOOR.height, b + 12, 405, yellow)
-  write(T.sign, 378, 228, 26, 993.2, dark)
-  write(T.price:format(money(price)), 326, 228, 46, 993.2, dark)
-  plate(994.6, DOOR.y - 98, 135, DOOR.y + 98, 195, dark)
-  write(T.press:format(tostring(cfg.buy_key)), 165, 176, 40, 993.8, yellow)
+  plate(994, a - 12, DOOR.height, b + 12, 342, yellow)    -- low enough for the beams of the garage
+  write(T.sign, 311, 228, 26, 993.2, dark)
+  plate(994.6, DOOR.y - 102, 110, DOOR.y + 102, 238, dark)
+  write(T.price:format(money(price)), 204, 184, 42, 993.8, yellow)
+  write(T.press:format(tostring(cfg.buy_key)), 143, 184, 40, 993.8, yellow)
 end
 
 local function remove_offer()
