@@ -24,11 +24,11 @@ local PARTS = {
 }
 
 local TEXT = {
-  en = { offer = "Outdoor area for power equipment: $%s   [%s] Buy", sure = "Pay $%s for the outdoor area?   [%s] Confirm",
-         poor = "Outdoor area: $%s - not enough money", done = "The outdoor area is yours. The passage is open.",
+  en = { offer = "Buy Outdoor Area", sure = "Confirm purchase",
+         poor = "Not enough money for the Outdoor Area", done = "The outdoor area is yours. The passage is open.",
          failed = "The outdoor area could not be opened. Nothing was charged.", sign = "OUTDOOR AREA", price = "$%s", press = "PRESS %s" },
-  de = { offer = "Außenbereich für Stromtechnik: %s $   [%s] Kaufen", sure = "%s $ für den Außenbereich bezahlen?   [%s] Bestätigen",
-         poor = "Außenbereich: %s $ - nicht genug Geld", done = "Der Außenbereich gehört dir. Der Durchgang ist offen.",
+  de = { offer = "Außenbereich kaufen", sure = "Kauf bestätigen",
+         poor = "Nicht genug Geld für den Außenbereich", done = "Der Außenbereich gehört dir. Der Durchgang ist offen.",
          failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt.", sign = "AUSSENBEREICH", price = "%s $", press = "TASTE %s" },
 }
 local language = TEXT[cfg.lang] and cfg.lang
@@ -468,7 +468,7 @@ end
 
 -- Buying ------------------------------------------------------------------------------
 
-local function say(s, seconds) S.message, S.message_until = s, os.clock() + seconds end
+local function say(s, seconds) S.message, S.message_until = { text = s }, os.clock() + seconds end
 
 local function solo(gs) return DCT.has_authority() and gs.PlayerArray:GetArrayNum() == 1 end
 
@@ -524,8 +524,9 @@ local function tick()
   local msg
   if os.clock() < S.message_until then msg = S.message
   elseif not mine and solo(gs) and near_door(pc) then
-    if not gs:CanAfford(price) then msg = T.poor:format(money(price))
-    else msg = (os.clock() < S.confirm_until and T.sure or T.offer):format(money(price), cfg.buy_key) end
+    local cost = T.price:format(money(price))
+    if not gs:CanAfford(price) then msg = { text = T.poor, sub = cost }
+    else msg = { key = tostring(cfg.buy_key), text = os.clock() < S.confirm_until and T.sure or T.offer, sub = cost } end
   end
   Hint.show(pc, msg)
 end
