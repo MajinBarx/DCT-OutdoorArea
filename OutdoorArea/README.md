@@ -41,4 +41,5 @@ Then you have to do repairs outside yourself.
 - **Before you remove the mod, move everything inside.** The purchase and what you built stay in your save, but without
   the mod the doorway is closed.
 - The sky outside is black.
+- The view in the yellow frame is painted, because the hall is one 3D model that can't be cut. Just walk through it.
 - The mod changes no game files and no game code.

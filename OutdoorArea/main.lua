@@ -127,7 +127,7 @@ local function block(x1, y1, z1, x2, y2, z2, color, solid)
   return a
 end
 
-local GROUND, STEEL, YELLOW, DARK = { 0.16, 0.17, 0.18 }, { 0.32, 0.35, 0.38 }, { 0.9, 0.55, 0.05 }, { 0.02, 0.025, 0.03 }
+local GROUND, STEEL, YELLOW = { 0.16, 0.17, 0.18 }, { 0.32, 0.35, 0.38 }, { 0.9, 0.55, 0.05 }
 
 local function build_fence(x1, y1, x2, y2)
   block(x1, y1, 0, x2, y2, 900, nil)                                          -- nobody gets over it
@@ -141,6 +141,47 @@ local function build_fence(x1, y1, x2, y2)
   end
 end
 
+-- The hall is one 3D model whose data the game does not keep readable, so the wall can't be cut visibly.
+-- Instead, both sides of the doorway show a painted view: flat blocks, placed as an eye 1.65 m high and 3 m
+-- in front of the doorway would see the real thing.
+local EYE, DISTANCE = 165, 300
+
+local function paint(front, side)
+  local a, b = DOOR.y - DOOR.half, DOOR.y + DOOR.half
+  local function rect(layer, y1, z1, y2, z2, color)      -- higher layers lie in front, all behind the frame
+    local x = front + side * layer * 0.3
+    local back = front - side * 3
+    block(math.min(x, back), math.max(y1, a), math.max(z1, FLOOR), math.max(x, back), math.min(y2, b), math.min(z2, DOOR.height), color, false)
+  end
+  local function seen(depth)                             -- height and width on the doorway for something behind it
+    local f = DISTANCE / (DISTANCE + depth)
+    return function(z) return EYE + (z - EYE) * f end, f
+  end
+  return rect, seen, a, b
+end
+
+local function paint_yard()                              -- seen from the hall: ground, fence, night sky
+  local rect, seen, a, b = paint(996, -1)
+  local z, f = seen(YARD.x2 - WALL.x - WALL.half)
+  rect(0, a, FLOOR, b, DOOR.height, { 0.004, 0.005, 0.008 })
+  rect(1, a, FLOOR, b, z(0), { 0.10, 0.11, 0.12 })
+  rect(2, a, seen(250)(0), b, seen(900)(0), { 0.12, 0.131, 0.142 })     -- under the floodlights
+  for _, h in ipairs({ 25, 95, 165, 235 }) do rect(2, a, z(h), b, z(h) + 1.2, STEEL) end
+  local step = 300 * f
+  for i = -math.floor(DOOR.half / step), math.floor(DOOR.half / step) do
+    rect(3, DOOR.y + i * step - 1, z(0), DOOR.y + i * step + 1, z(260), STEEL)
+  end
+end
+
+local function paint_hall()                              -- seen from the yard: floor, far wall with light strip
+  local rect, seen, a, b = paint(1034, 1)
+  local z = seen(1500)
+  rect(0, a, FLOOR, b, DOOR.height, { 0.012, 0.016, 0.025 })
+  rect(1, a, FLOOR, b, z(0), { 0.05, 0.06, 0.08 })
+  rect(1, a, z(0), b, z(430), { 0.03, 0.045, 0.08 })
+  rect(2, a, z(60), b, z(60) + 2, { 0.25, 0.75, 0.8 })
+end
+
 local function build_yard()
   S.actors = {}
   block(1000, YARD.y1, FLOOR - 20, YARD.x2, YARD.y2, FLOOR, GROUND)
@@ -152,13 +193,13 @@ local function build_yard()
   block(1031, YARD.y1, 0, 1033, a, 900, STEEL)
   block(1031, b, 0, 1033, YARD.y2, 900, STEEL)
   block(1031, a, DOOR.height, 1033, b, 900, STEEL)
-  -- The hall is one 3D model, so the wall can't be cut visibly: a dark curtain covers it on both sides.
   for _, x in ipairs({ { 996, 999 }, { 1031, 1034 } }) do
-    block(x[1], a, FLOOR, x[2], b, DOOR.height, DARK, false)
     block(x[1] - 2, a - 12, FLOOR, x[2] + 2, a, DOOR.height + 12, YELLOW, false)
     block(x[1] - 2, b, FLOOR, x[2] + 2, b + 12, DOOR.height + 12, YELLOW, false)
     block(x[1] - 2, a - 12, DOOR.height, x[2] + 2, b + 12, DOOR.height + 12, YELLOW, false)
   end
+  paint_yard()
+  paint_hall()
   if cfg.lights then
     for _, y in ipairs({ -1200, -200, 800 }) do
       local l = spawn("/Script/Engine.PointLight", 2200, y, 600)
