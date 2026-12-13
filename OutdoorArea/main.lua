@@ -1,0 +1,332 @@
+-- Outdoor Area: a yard behind the east wall, for power equipment.
+--
+-- Measured 2026-12-13: all four halls share the inner face of the east wall (x = 1000, 30 cm thick), and
+-- the level's own ground reaches to x = 3000. So the yard stays in place when the company moves.
+-- The game refuses parts outside its build zone unless Placement.bIgnoreZones is set on their
+-- definition. The mod sets it for power equipment only, so nothing else can be built outside.
+local Hint = require("hint")
+local cfg = DCT.config({ price = 250000, buy_key = "F6", lights = true, lang = "auto" })
+
+local MARK = "Mod_OutdoorArea"     -- kept in the save's own list of XP marks
+local LOCATION = 7                 -- EDCTFinanceCategory::Location
+local FLOOR = 0.6                  -- floor height of the halls
+local WALL = { x = 1015, half = 15 }
+local DOOR = { y = -525, half = 112.5, height = 280 }   -- between the garage's side wall and the ops screen
+local YARD = { x1 = 1030, x2 = 2930, y1 = -1700, y2 = 1300 }
+
+local PARTS = {
+  "DieselGenerator", "GasGenerator", "GasTurbine", "MicroReactor", "MiniReactor",
+  "Substation", "HVCombiner", "MVCombiner", "MVSwitchgear", "Transformer", "TransformerLarge", "Ups", "UpsLarge",
+  "HVRepeater", "MVRepeater", "PowerRepeater", "PowerCombiner", "PowerJunction",
+  "PowerDistributor", "PowerDistributor3", "PowerDistributor8",
+  "CableShelf", "CableShelf_1x1", "ShieldBlock", "ShieldPost",
+}
+
+local TEXT = {
+  en = { offer = "Outdoor area for power equipment: $%s   [%s] Buy", sure = "Pay $%s for the outdoor area?   [%s] Confirm",
+         poor = "Outdoor area: $%s - not enough money", done = "The outdoor area is yours. The passage is open.",
+         failed = "The outdoor area could not be opened. Nothing was charged." },
+  de = { offer = "Außenbereich für Stromtechnik: %s $   [%s] Kaufen", sure = "%s $ für den Außenbereich bezahlen?   [%s] Bestätigen",
+         poor = "Außenbereich: %s $ - nicht genug Geld", done = "Der Außenbereich gehört dir. Der Durchgang ist offen.",
+         failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt." },
+}
+local language = TEXT[cfg.lang] and cfg.lang
+if not language then                 -- "auto": like the game
+  language = "en"
+  local lib = DCT.object("/Script/Engine.Default__KismetInternationalizationLibrary")
+  local ok, s = pcall(function() return lib:GetCurrentLanguage():ToString():lower():sub(1, 2) end)
+  if ok and TEXT[s] then language = s end
+end
+local T = TEXT[language]
+local price = math.floor(math.max(0, tonumber(cfg.price) or 250000))
+
+local function valid(o)
+  if o == nil then return false end
+  local ok, r = pcall(function() return o:IsValid() end)
+  return ok and r == true
+end
+
+local function money(n)
+  local s = tostring(n):reverse():gsub("(%d%d%d)", "%1" .. (language == "de" and "." or ",")):reverse()
+  return (s:gsub("^[.,]", ""))
+end
+
+-- After a load, the game state and player of the previous world stay in memory for up to a minute, and
+-- DCT.game_state() / DCT.player() can return those. So both are matched to the world that is ready.
+local ready_world, ready_at = nil, 0
+DCT.on("map_loaded", function() ready_world = nil end)
+DCT.on("game_ready", function(gs) ready_world, ready_at = gs:GetFullName(), os.clock() + 1 end)
+
+local function current_game()
+  if not ready_world or os.clock() < ready_at then return nil end
+  for _, gs in ipairs(DCT.find_all("DCTGameState")) do
+    if gs:GetFullName() == ready_world then return gs end
+  end
+end
+
+local function current_player(gs)
+  local world = gs:GetWorld():GetAddress()
+  for _, pc in ipairs(DCT.find_all("DCTPlayerController")) do
+    local w = pc:GetWorld()
+    if valid(w) and w:GetAddress() == world and valid(pc.Pawn) then return pc end
+  end
+end
+
+-- Everything below belongs to one loaded world. Never touch it after another save was loaded.
+local S = { world = nil }
+local function reset(world)
+  S = { world = world, walls = {}, message_until = 0, confirm_until = 0 }
+  Hint.reset()
+end
+
+-- Ownership ---------------------------------------------------------------------
+
+local function marks(gs) return gs:GetProgression().XPMarks end
+
+local function owned(gs)
+  local found = false
+  marks(gs):ForEach(function(_, e) if e:get():ToString() == MARK then found = true end end)
+  return found
+end
+
+local function set_owned(gs)
+  local list = marks(gs)
+  list[list:GetArrayNum() + 1] = FName(MARK)
+  return owned(gs)
+end
+
+-- Yard ----------------------------------------------------------------------------
+
+local function class(path)
+  local c = StaticFindObject(path)
+  if not valid(c) then error(path .. " not found", 0) end
+  return c
+end
+
+local function spawn(path, x, y, z)
+  local a = S.world_obj:SpawnActor(class(path), { X = x, Y = y, Z = z }, { Pitch = 0, Yaw = 0, Roll = 0 })
+  if not valid(a) then error("could not create " .. path, 0) end
+  S.actors[#S.actors + 1] = a
+  return a
+end
+
+-- A block from corner to corner. color = nil: invisible. solid = false: no collision.
+local function block(x1, y1, z1, x2, y2, z2, color, solid)
+  local a = spawn("/Script/Engine.StaticMeshActor", (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2)
+  local c = a.StaticMeshComponent
+  c:SetMobility(2)
+  c:SetStaticMesh(class("/Engine/BasicShapes/Cube.Cube"))
+  a:SetActorScale3D({ X = (x2 - x1) / 100, Y = (y2 - y1) / 100, Z = (z2 - z1) / 100 })
+  c:SetCollisionEnabled(solid == false and 0 or 3)
+  if color then
+    local m = c:CreateDynamicMaterialInstance(0, class("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), FName("None"))
+    if valid(m) then m:SetVectorParameterValue(FName("Color"), { R = color[1], G = color[2], B = color[3], A = 1 }) end
+  else
+    a:SetActorHiddenInGame(true)
+  end
+  return a
+end
+
+local GROUND, STEEL, YELLOW, DARK = { 0.16, 0.17, 0.18 }, { 0.32, 0.35, 0.38 }, { 0.9, 0.55, 0.05 }, { 0.02, 0.025, 0.03 }
+
+local function build_fence(x1, y1, x2, y2)
+  block(x1, y1, 0, x2, y2, 900, nil)                                          -- nobody gets over it
+  for _, z in ipairs({ 25, 95, 165, 235 }) do block(x1, y1, z, x2, y2, z + 8, STEEL, false) end
+  local len = math.max(x2 - x1, y2 - y1)
+  local n = math.ceil(len / 300)
+  for i = 0, n do
+    local px = x2 - x1 > y2 - y1 and x1 + (x2 - x1) * i / n or (x1 + x2) / 2
+    local py = x2 - x1 > y2 - y1 and (y1 + y2) / 2 or y1 + (y2 - y1) * i / n
+    block(px - 7, py - 7, 0, px + 7, py + 7, 260, STEEL, false)
+  end
+end
+
+local function build_yard()
+  S.actors = {}
+  block(1000, YARD.y1, FLOOR - 20, YARD.x2, YARD.y2, FLOOR, GROUND)
+  build_fence(YARD.x2, YARD.y1, YARD.x2 + 10, YARD.y2)
+  build_fence(YARD.x1, YARD.y1 - 10, YARD.x2, YARD.y1)
+  build_fence(YARD.x1, YARD.y2, YARD.x2, YARD.y2 + 10)
+  -- Smaller halls leave a gap between their wall and the yard: an outer wall without the doorway.
+  local a, b = DOOR.y - DOOR.half, DOOR.y + DOOR.half
+  block(1031, YARD.y1, 0, 1033, a, 900, STEEL)
+  block(1031, b, 0, 1033, YARD.y2, 900, STEEL)
+  block(1031, a, DOOR.height, 1033, b, 900, STEEL)
+  -- The hall is one 3D model, so the wall can't be cut visibly: a dark curtain covers it on both sides.
+  for _, x in ipairs({ { 996, 999 }, { 1031, 1034 } }) do
+    block(x[1], a, FLOOR, x[2], b, DOOR.height, DARK, false)
+    block(x[1] - 2, a - 12, FLOOR, x[2] + 2, a, DOOR.height + 12, YELLOW, false)
+    block(x[1] - 2, b, FLOOR, x[2] + 2, b + 12, DOOR.height + 12, YELLOW, false)
+    block(x[1] - 2, a - 12, DOOR.height, x[2] + 2, b + 12, DOOR.height + 12, YELLOW, false)
+  end
+  if cfg.lights then
+    for _, y in ipairs({ -1200, -200, 800 }) do
+      local l = spawn("/Script/Engine.PointLight", 2200, y, 600)
+      local c = l.PointLightComponent
+      c:SetMobility(2)
+      c:SetCastShadows(false)
+      c:SetAttenuationRadius(1150)         -- ends before the hall
+      c:SetIntensity(60000)
+    end
+  end
+end
+
+local function remove_yard()
+  for _, a in ipairs(S.actors or {}) do if valid(a) then a:K2_DestroyActor() end end
+  S.actors, S.built = nil, false
+end
+
+-- Doorway ---------------------------------------------------------------------------
+
+-- The east wall of the hall in use: the only collision box at x = 1015 that is switched on.
+local function east_wall()
+  for _, loc in ipairs(DCT.find_all("DCTLocation")) do
+    local hit
+    loc.Walls:ForEach(function(_, e)
+      local c = e:get()
+      if valid(c) and c:GetCollisionEnabled() ~= 0 and math.abs(c:K2_GetComponentLocation().X - WALL.x) < 1 then hit = hit or c end
+    end)
+    if hit then return hit, loc end
+  end
+end
+
+local function wall_box(loc, like, y1, y2, z1, z2)
+  if y2 - y1 < 1 or z2 - z1 < 1 then return end
+  local o = loc:K2_GetActorLocation()
+  local at = { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Scale3D = { X = 1, Y = 1, Z = 1 },
+    Translation = { X = WALL.x - o.X, Y = (y1 + y2) / 2 - o.Y, Z = (z1 + z2) / 2 - o.Z } }
+  local c = loc:AddComponentByClass(class("/Script/Engine.BoxComponent"), false, at, false)
+  if not valid(c) then error("could not create a wall part", 0) end
+  c:SetBoxExtent({ X = WALL.half, Y = (y2 - y1) / 2, Z = (z2 - z1) / 2 }, true)
+  c:SetCollisionObjectType(like:GetCollisionObjectType())
+  for ch = 0, 31 do c:SetCollisionResponseToChannel(ch, like:GetCollisionResponseToChannel(ch)) end
+  c:SetCollisionEnabled(3)
+  return c
+end
+
+-- Replaces the wall by three parts around the doorway. After a move, the parts of the old hall are switched off.
+local function open_wall()
+  local wall, loc = east_wall()
+  if not wall then return S.open == true end
+  local id = loc:GetFullName()
+  for other, w in pairs(S.walls) do
+    if other ~= id then for _, c in ipairs(w) do if valid(c) then c:SetCollisionEnabled(0) end end end
+  end
+  local parts = S.walls[id]
+  if parts then
+    for _, c in ipairs(parts) do c:SetCollisionEnabled(3) end
+  else
+    local p, e = wall:K2_GetComponentLocation(), wall:GetScaledBoxExtent()
+    local a, b, bottom, top = DOOR.y - DOOR.half, DOOR.y + DOOR.half, p.Z - e.Z, p.Z + e.Z
+    parts = {}
+    S.walls[id] = parts
+    parts[#parts + 1] = wall_box(loc, wall, p.Y - e.Y, a, bottom, top)
+    parts[#parts + 1] = wall_box(loc, wall, b, p.Y + e.Y, bottom, top)
+    parts[#parts + 1] = wall_box(loc, wall, a, b, DOOR.height, top)
+  end
+  S.closed_wall = wall
+  wall:SetCollisionEnabled(0)                -- last, so an error above leaves the wall closed
+  S.open = true
+  DCT.log("doorway opened in %s", id:match("[^.]+$"))
+  return true
+end
+
+-- Definitions are loaded late and reloaded with the world, so they are looked up by name every time.
+local function allow_parts(on)
+  local n = 0
+  for _, name in ipairs(PARTS) do
+    local path = "/Game/DCT/Data/DA_Build_" .. name
+    local def = DCT.object(path .. ".DA_Build_" .. name)
+    if def then
+      n = n + 1
+      if DCT.get(def, "Placement.bIgnoreZones") ~= on then DCT.set(def, "Placement.bIgnoreZones", on) end
+    end
+  end
+  return n
+end
+
+local function close_all()
+  remove_yard()
+  for _, w in pairs(S.walls) do for _, c in ipairs(w) do if valid(c) then c:SetCollisionEnabled(0) end end end
+  if valid(S.closed_wall) then S.closed_wall:SetCollisionEnabled(3) end
+  S.open = false
+  allow_parts(false)
+end
+
+local function open_all()
+  if not S.built then
+    build_yard()
+    S.built = true
+    DCT.log("yard built, %d objects", #S.actors)
+  end
+  open_wall()
+  local n = allow_parts(true)
+  if n ~= S.count then S.count = n; DCT.log("%d of %d parts allowed outside", n, #PARTS) end
+end
+
+-- Buying ------------------------------------------------------------------------------
+
+local function say(s, seconds) S.message, S.message_until = s, os.clock() + seconds end
+
+local function solo(gs) return DCT.has_authority() and gs.PlayerArray:GetArrayNum() == 1 end
+
+local function near_door(pc)
+  local pawn = pc.Pawn
+  if not valid(pawn) then return false end
+  local p = pawn:K2_GetActorLocation()
+  return p.X > 600 and p.X < 1000 and math.abs(p.Y - DOOR.y) < 300
+end
+
+local function buy()
+  local gs = current_game()
+  if not gs or S.world ~= ready_world or S.failed then return end
+  local pc = current_player(gs)
+  if not pc then return end
+  if not solo(gs) or owned(gs) or not near_door(pc) then return end
+  if not gs:CanAfford(price) then return end
+  if os.clock() > S.confirm_until then S.confirm_until = os.clock() + 6; return end
+  S.confirm_until = 0
+  -- Open first, then charge: nobody pays for a yard that could not be created.
+  local ok, e = pcall(open_all)
+  if ok and S.open and (price == 0 or gs:TrySpendMoney(price, LOCATION)) then
+    if not set_owned(gs) then DCT.warn("the purchase could not be stored in the save") end
+    say(T.done, 6)
+    DCT.log("bought for %d", price)
+  else
+    S.failed = true
+    pcall(close_all)
+    DCT.warn("not opened: %s", tostring(e))
+    say(T.failed, 8)
+  end
+end
+
+DCT.key(cfg.buy_key, buy)
+
+-- Main loop -----------------------------------------------------------------------------
+
+local function tick()
+  local gs = current_game()
+  local id = gs and ready_world
+  if id ~= S.world then reset(id); DCT.log("world: %s", tostring(id and id:match("[^.]+$"))) end
+  if not gs or S.failed then return end
+  S.world_obj = gs:GetWorld()
+  local mine = owned(gs)
+  if mine then
+    local ok, e = pcall(open_all)
+    if not ok then S.failed = true; pcall(close_all); error(e, 0) end   -- once, not twice a second
+  elseif S.count ~= 0 then allow_parts(false); S.count = 0 end
+  local pc = current_player(gs)
+  if not pc then return end
+  local msg
+  if os.clock() < S.message_until then msg = S.message
+  elseif not mine and solo(gs) and near_door(pc) then
+    if not gs:CanAfford(price) then msg = T.poor:format(money(price))
+    else msg = (os.clock() < S.confirm_until and T.sure or T.offer):format(money(price), cfg.buy_key) end
+  end
+  Hint.show(pc, msg)
+end
+
+DCT.every(500, function()
+  local ok, e = pcall(tick)
+  if not ok and S.error ~= e then S.error = e; DCT.warn("%s", tostring(e)) end
+end)
