@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-13, pre-release)
 
 - Sky, clouds and grass around the yard. They can be turned off with the setting "Sky and grass" (`scenery`).
 - The painted view in the doorway shows them too.
