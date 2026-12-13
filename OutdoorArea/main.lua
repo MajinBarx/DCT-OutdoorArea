@@ -103,8 +103,8 @@ local function class(path)
   return c
 end
 
-local function spawn(path, x, y, z, rot)
-  local a = S.world_obj:SpawnActor(class(path), { X = x, Y = y, Z = z }, rot or { Pitch = 0, Yaw = 0, Roll = 0 })
+local function spawn(path, x, y, z)
+  local a = S.world_obj:SpawnActor(class(path), { X = x, Y = y, Z = z }, { Pitch = 0, Yaw = 0, Roll = 0 })
   if not valid(a) then error("could not create " .. path, 0) end
   S.actors[#S.actors + 1] = a
   return a
@@ -132,12 +132,12 @@ local GROUND, STEEL, YELLOW = { 0.16, 0.17, 0.18 }, { 0.32, 0.35, 0.38 }, { 0.9,
 -- Scenery -----------------------------------------------------------------------------
 -- A painted dome instead of the engine's sky atmosphere: that one would also tint the sunlight in the hall.
 
-local SKY, CLOUD, GRASS, BLADE = { 0.16, 0.45, 0.78 }, { 0.95, 0.97, 1 }, { 0.14, 0.32, 0.07 }, { 0.18, 0.42, 0.08 }
+local SKY, CLOUD, GRASS, BLADE = { 0.26, 0.54, 0.82 }, { 0.70, 0.72, 0.75 }, { 0.14, 0.32, 0.07 }, { 0.18, 0.42, 0.08 }
 local DOME = { x = 1000, y = -200, r = 13000 }
 
 -- A shape without collision or shadow that other things are not lit by. paint: one material shared by many shapes.
 local function shape(mesh, x, y, z, size, paint, rot)
-  local a = spawn("/Script/Engine.StaticMeshActor", x, y, z, rot)
+  local a = spawn("/Script/Engine.StaticMeshActor", x, y, z)
   local c = a.StaticMeshComponent
   c:SetMobility(2)
   c:SetCollisionEnabled(0)
@@ -146,13 +146,14 @@ local function shape(mesh, x, y, z, size, paint, rot)
   c:SetAffectDistanceFieldLighting(false)
   c:SetStaticMesh(class("/Engine/BasicShapes/" .. mesh .. "." .. mesh))
   a:SetActorScale3D({ X = size[1] / 100, Y = size[2] / 100, Z = size[3] / 100 })
+  if rot then a:K2_SetActorRotation(rot, false) end     -- SpawnActor of UE4SS mixes up pitch and roll
   if not valid(paint.material) then
     paint.material = c:CreateDynamicMaterialInstance(0, class("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), FName("None"))
     paint.material:SetVectorParameterValue(FName("Color"), { R = paint[1], G = paint[2], B = paint[3], A = 1 })
   else
     c:SetMaterial(0, paint.material)
   end
-  return c
+  return c, a
 end
 
 local function build_scenery()
@@ -170,8 +171,9 @@ local function build_scenery()
     local x, y, z = DOME.x + far * math.cos(angle), DOME.y + far * math.sin(angle), random(3200, 5200)
     for k = -1, 1 do
       local s = k == 0 and 1 or 0.65
-      shape("Sphere", x - math.sin(angle) * k * 700, y + math.cos(angle) * k * 700, z - (1 - s) * 200,
+      local puff = shape("Sphere", x - math.sin(angle) * k * 700, y + math.cos(angle) * k * 700, z - (1 - s) * 200,
         { 1700 * s, 1700 * s, 560 * s }, cloud)
+      puff:SetLightingChannels(true, false, true)       -- the sky's lamp shines on them too
     end
   end
 
@@ -198,6 +200,7 @@ local function build_scenery()
   -- the middle lights nothing but them: they share a lighting channel that the game's things are not in.
   local step = 18
   local half = math.tan(math.rad(step / 2))
+  local crooked = 0
   for e = 0, 90, step do
     local up = math.rad(e)
     local n = e == 90 and 1 or math.ceil(360 / step * math.cos(up))
@@ -206,11 +209,14 @@ local function build_scenery()
     for k = 1, n do
       local yaw = 360 * k / n
       local a = math.rad(yaw)
-      local plate = shape("Cube", DOME.x + DOME.r * math.cos(up) * math.cos(a), DOME.y + DOME.r * math.cos(up) * math.sin(a),
+      local plate, actor = shape("Cube", DOME.x + DOME.r * math.cos(up) * math.cos(a), DOME.y + DOME.r * math.cos(up) * math.sin(a),
         DOME.r * math.sin(up), { 100, 2.1 * w * DOME.r, 2.1 * half * DOME.r }, sky, { Pitch = e, Yaw = yaw, Roll = 0 })
       plate:SetLightingChannels(false, false, true)
+      local f = actor:GetActorForwardVector()
+      if f.X * math.cos(up) * math.cos(a) + f.Y * math.cos(up) * math.sin(a) + f.Z * math.sin(up) < 0.999 then crooked = crooked + 1 end
     end
   end
+  if crooked > 0 then DCT.warn("%d plates of the sky are crooked", crooked) end
   local lamp = spawn("/Script/Engine.PointLight", DOME.x, DOME.y, 0).PointLightComponent
   lamp:SetMobility(2)
   lamp:SetLightingChannels(false, false, true)          -- first, so it never shines into the hall
@@ -221,7 +227,7 @@ local function build_scenery()
   lamp:SetSpecularScale(0)
   lamp:SetCastShadows(false)
   lamp:SetAttenuationRadius(DOME.r * 3)
-  lamp:SetIntensity(8000000)
+  lamp:SetIntensity(9000000)
 end
 
 local function build_fence(x1, y1, x2, y2)
