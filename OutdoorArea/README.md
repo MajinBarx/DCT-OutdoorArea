@@ -24,6 +24,7 @@ Change them in the DCT Launcher, or create `DCTMods\OutdoorArea\config.json`. Re
 | `price` | `250000` | Price of the yard |
 | `buy_key` | `"F6"` | Key to buy it |
 | `lights` | `true` | Floodlights in the yard |
+| `scenery` | `true` | Sky, clouds and grass around the yard. Without it, the sky is black |
 | `lang` | `"auto"` | Language of the hints: `"auto"` (like the game), `"en"` or `"de"` |
 
 ## Status
@@ -42,6 +43,6 @@ Then you have to do repairs outside yourself.
 - Single player only.
 - **Before you remove the mod, move everything inside.** The purchase and what you built stay in your save, but without
   the mod the doorway is closed.
-- The sky outside is black.
+- Sky and grass are only scenery. You can't leave the yard.
 - The view in the yellow frame is painted, because the hall is one 3D model that can't be cut. Just walk through it.
 - The mod changes no game files and no game code.

@@ -5,7 +5,7 @@
 -- The game refuses parts outside its build zone unless Placement.bIgnoreZones is set on their
 -- definition. The mod sets it for power equipment only, so nothing else can be built outside.
 local Hint = require("hint")
-local cfg = DCT.config({ price = 250000, buy_key = "F6", lights = true, lang = "auto" })
+local cfg = DCT.config({ price = 250000, buy_key = "F6", lights = true, scenery = true, lang = "auto" })
 
 local MARK = "Mod_OutdoorArea"     -- kept in the save's own list of XP marks
 local LOCATION = 7                 -- EDCTFinanceCategory::Location
@@ -103,8 +103,8 @@ local function class(path)
   return c
 end
 
-local function spawn(path, x, y, z)
-  local a = S.world_obj:SpawnActor(class(path), { X = x, Y = y, Z = z }, { Pitch = 0, Yaw = 0, Roll = 0 })
+local function spawn(path, x, y, z, rot)
+  local a = S.world_obj:SpawnActor(class(path), { X = x, Y = y, Z = z }, rot or { Pitch = 0, Yaw = 0, Roll = 0 })
   if not valid(a) then error("could not create " .. path, 0) end
   S.actors[#S.actors + 1] = a
   return a
@@ -128,6 +128,77 @@ local function block(x1, y1, z1, x2, y2, z2, color, solid)
 end
 
 local GROUND, STEEL, YELLOW = { 0.16, 0.17, 0.18 }, { 0.32, 0.35, 0.38 }, { 0.9, 0.55, 0.05 }
+
+-- Scenery -----------------------------------------------------------------------------
+-- A painted dome instead of the engine's sky atmosphere: that one would also tint the sunlight in the hall.
+
+local SKY, CLOUD, GRASS, BLADE = { 0.5, 0.8, 1 }, { 0.95, 0.97, 1 }, { 0.14, 0.32, 0.07 }, { 0.18, 0.42, 0.08 }
+local DOME = { x = 1000, y = -200, r = 13000 }
+
+-- A shape without collision or shadow that other things are not lit by. paint: one material shared by many shapes.
+local function shape(mesh, x, y, z, size, paint, rot)
+  local a = spawn("/Script/Engine.StaticMeshActor", x, y, z, rot)
+  local c = a.StaticMeshComponent
+  c:SetMobility(2)
+  c:SetCollisionEnabled(0)
+  c:SetCastShadow(false)
+  c:SetAffectDynamicIndirectLighting(false)
+  c:SetAffectDistanceFieldLighting(false)
+  c:SetStaticMesh(class("/Engine/BasicShapes/" .. mesh .. "." .. mesh))
+  a:SetActorScale3D({ X = size[1] / 100, Y = size[2] / 100, Z = size[3] / 100 })
+  if not valid(paint.material) then
+    paint.material = c:CreateDynamicMaterialInstance(0, class("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), FName("None"))
+    paint.material:SetVectorParameterValue(FName("Color"), { R = paint[1], G = paint[2], B = paint[3], A = 1 })
+  else
+    c:SetMaterial(0, paint.material)
+  end
+  return c
+end
+
+local function build_scenery()
+  local function paint(c) return { c[1], c[2], c[3] } end
+  local sky, cloud, grass, blade = paint(SKY), paint(CLOUD), paint(GRASS), paint(BLADE)
+
+  -- Seen from inside, and out of reach of the sun, so the colour is even.
+  local dome = shape("Sphere", DOME.x, DOME.y, 0, { DOME.r * 2, DOME.r * 2, DOME.r * 2 }, sky)
+  dome:SetReverseCulling(true)
+  dome:SetLightingChannels(false, false, true)
+
+  local seed = 7                                        -- the same clouds and grass every time
+  local function random(a, b)
+    seed = (seed * 16807) % 2147483647
+    return a + (b - a) * seed / 2147483647
+  end
+
+  for i = 1, 9 do
+    local angle, far = math.rad(i * 40 + random(-12, 12)), random(6500, 9000)
+    local x, y, z = DOME.x + far * math.cos(angle), DOME.y + far * math.sin(angle), random(3200, 5200)
+    for k = -1, 1 do
+      local s = k == 0 and 1 or 0.65
+      shape("Sphere", x - math.sin(angle) * k * 700, y + math.cos(angle) * k * 700, z - (1 - s) * 200,
+        { 1700 * s, 1700 * s, 560 * s }, cloud)
+    end
+  end
+
+  -- Grass around the yard. It leaves out the ground of the largest hall.
+  local function lawn(x1, y1, x2, y2) shape("Cube", (x1 + x2) / 2, (y1 + y2) / 2, -7, { x2 - x1, y2 - y1, 20 }, grass) end
+  local edge = 12000
+  lawn(YARD.x2 + 10, -edge, edge, edge)
+  lawn(YARD.x1, YARD.y2 + 10, YARD.x2 + 10, edge)
+  lawn(YARD.x1, -edge, YARD.x2 + 10, YARD.y1 - 10)
+  lawn(-edge, 1600, YARD.x1, edge)
+  lawn(-edge, -edge, YARD.x1, -2000)
+
+  for _ = 1, 70 do
+    local x, y
+    repeat x, y = random(YARD.x1 + 40, YARD.x2 + 900), random(YARD.y1 - 900, YARD.y2 + 900)
+    until x > YARD.x2 + 40 or y < YARD.y1 - 40 or y > YARD.y2 + 40
+    local h, turn = random(25, 55), random(0, 360)
+    for k = -1, 1, 2 do
+      shape("Cone", x + k * 4, y + k * 3, 3 + h * 0.45, { 9, 9, h }, blade, { Pitch = k * 14, Yaw = turn, Roll = 0 })
+    end
+  end
+end
 
 local function build_fence(x1, y1, x2, y2)
   block(x1, y1, 0, x2, y2, 900, nil)                                          -- nobody gets over it
@@ -160,10 +231,11 @@ local function paint(front, side)
   return rect, seen, a, b
 end
 
-local function paint_yard()                              -- seen from the hall: ground, fence, night sky
+local function paint_yard()                              -- seen from the hall: ground, fence, sky
   local rect, seen, a, b = paint(996, -1)
   local z, f = seen(YARD.x2 - WALL.x - WALL.half)
-  rect(0, a, FLOOR, b, DOOR.height, { 0, 0, 0 })
+  rect(0, a, FLOOR, b, DOOR.height, cfg.scenery and { 0.05, 0.14, 0.22 } or { 0, 0, 0 })
+  if cfg.scenery then rect(1, a, z(0), b, seen(DOME.r)(0), GRASS) end
   rect(1, a, FLOOR, b, z(0), { 0.10, 0.11, 0.12 })
   rect(2, a, seen(250)(0), b, seen(900)(0), { 0.12, 0.131, 0.142 })     -- under the floodlights
   for _, h in ipairs({ 25, 95, 165, 235 }) do rect(2, a, z(h), b, z(h) + 2, STEEL) end
@@ -200,6 +272,10 @@ local function build_yard()
   end
   paint_yard()
   paint_hall()
+  if cfg.scenery then
+    local ok, e = pcall(build_scenery)                  -- only looks, so the yard works without it
+    if not ok then DCT.warn("scenery incomplete: %s", tostring(e)) end
+  end
   if cfg.lights then
     for _, y in ipairs({ -1200, -200, 800 }) do
       local l = spawn("/Script/Engine.PointLight", 2200, y, 600)
