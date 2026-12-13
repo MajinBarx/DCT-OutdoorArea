@@ -5,7 +5,8 @@
 -- The game refuses parts outside its build zone unless Placement.bIgnoreZones is set on their
 -- definition. The mod sets it for power equipment only, so nothing else can be built outside.
 local Hint = require("hint")
-local cfg = DCT.config({ price = 250000, buy_key = "F6", lights = true, scenery = true, lang = "auto" })
+local Letters = require("letters")
+local cfg = DCT.config({ price = 250000, buy_key = "F6", lights = true, scenery = true, sign = true, lang = "auto" })
 
 local MARK = "Mod_OutdoorArea"     -- kept in the save's own list of XP marks
 local LOCATION = 7                 -- EDCTFinanceCategory::Location
@@ -25,10 +26,10 @@ local PARTS = {
 local TEXT = {
   en = { offer = "Outdoor area for power equipment: $%s   [%s] Buy", sure = "Pay $%s for the outdoor area?   [%s] Confirm",
          poor = "Outdoor area: $%s - not enough money", done = "The outdoor area is yours. The passage is open.",
-         failed = "The outdoor area could not be opened. Nothing was charged." },
+         failed = "The outdoor area could not be opened. Nothing was charged.", sign = "OUTDOOR AREA", price = "$%s", press = "PRESS %s" },
   de = { offer = "Außenbereich für Stromtechnik: %s $   [%s] Kaufen", sure = "%s $ für den Außenbereich bezahlen?   [%s] Bestätigen",
          poor = "Außenbereich: %s $ - nicht genug Geld", done = "Der Außenbereich gehört dir. Der Durchgang ist offen.",
-         failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt." },
+         failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt.", sign = "AUSSENBEREICH", price = "%s $", press = "TASTE %s" },
 }
 local language = TEXT[cfg.lang] and cfg.lang
 if not language then                 -- "auto": like the game
@@ -323,6 +324,56 @@ local function remove_yard()
   S.actors, S.built = nil, false
 end
 
+-- Before the purchase -----------------------------------------------------------------
+-- A closed gate where the doorway will be, with a sign above it, so that everybody finds the place.
+
+local function build_offer()
+  local yellow, dark, steel = { 0.9, 0.55, 0.05 }, { 0.01, 0.01, 0.012 }, { 0.2, 0.22, 0.24 }
+  local a, b = DOOR.y - DOOR.half, DOOR.y + DOOR.half
+  local function plate(front, y1, z1, y2, z2, color)      -- between its front and the wall
+    shape("Cube", (front + 999) / 2, (y1 + y2) / 2, (z1 + z2) / 2, { 999 - front, y2 - y1, z2 - z1 }, color)
+  end
+  local function write(text, z, width, height, front, color)
+    local boxes, dots = Letters.boxes(text)
+    local d = math.min(width / dots, height / 7)
+    local left, bottom = DOOR.y - dots * d / 2, z - 3.5 * d
+    for _, q in ipairs(boxes) do
+      plate(front, left + q[1] * d, bottom + q[2] * d, left + (q[1] + q[3]) * d, bottom + (q[2] + q[4]) * d, color)
+    end
+  end
+  plate(996, a, FLOOR, b, DOOR.height, steel)
+  for z = 28, DOOR.height - 10, 28 do plate(995.4, a, z, b, z + 2, dark) end
+  plate(994, a - 12, FLOOR, a, DOOR.height, yellow)
+  plate(994, b, FLOOR, b + 12, DOOR.height, yellow)
+  plate(994, a - 12, DOOR.height, b + 12, 405, yellow)
+  write(T.sign, 378, 228, 26, 993.2, dark)
+  write(T.price:format(money(price)), 326, 228, 46, 993.2, dark)
+  plate(994.6, DOOR.y - 98, 135, DOOR.y + 98, 195, dark)
+  write(T.press:format(tostring(cfg.buy_key)), 165, 176, 40, 993.8, yellow)
+end
+
+local function remove_offer()
+  for _, o in ipairs(S.offer or {}) do if valid(o) then o:K2_DestroyActor() end end
+  S.offer = nil
+end
+
+local function show_offer(on)
+  if not on then
+    if S.offer then remove_offer() end
+    return
+  end
+  if S.offer or S.no_offer then return end
+  local yard = S.actors
+  S.actors = {}
+  local ok, e = pcall(build_offer)
+  S.offer, S.actors = S.actors, yard
+  if not ok then                                          -- the yard can still be bought without it
+    S.no_offer = true
+    remove_offer()
+    DCT.warn("no sign: %s", tostring(e))
+  else DCT.log("sign built, %d objects", #S.offer) end
+end
+
 -- Doorway ---------------------------------------------------------------------------
 
 -- The east wall of the hall in use: the only collision box at x = 1015 that is switched on.
@@ -437,6 +488,7 @@ local function buy()
   if not gs:CanAfford(price) then return end
   if os.clock() > S.confirm_until then S.confirm_until = os.clock() + 6; return end
   S.confirm_until = 0
+  show_offer(false)
   -- Open first, then charge: nobody pays for a yard that could not be created.
   local ok, e = pcall(open_all)
   if ok and S.open and (price == 0 or gs:TrySpendMoney(price, LOCATION)) then
@@ -466,6 +518,7 @@ local function tick()
     local ok, e = pcall(open_all)
     if not ok then S.failed = true; pcall(close_all); error(e, 0) end   -- once, not twice a second
   elseif S.count ~= 0 then allow_parts(false); S.count = 0 end
+  show_offer(cfg.sign and not mine and solo(gs))
   local pc = current_player(gs)
   if not pc then return end
   local msg

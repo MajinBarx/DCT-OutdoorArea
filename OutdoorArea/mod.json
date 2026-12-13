@@ -1,7 +1,7 @@
 {
   "id": "OutdoorArea",
   "name": "Outdoor Area",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "MajinBarx",
   "description": "Buy a fenced yard behind the east wall and build your generators, reactors and substations outside. Single player.",
   "descriptions": { "de": "Kaufe einen eingezäunten Hof hinter der Ostwand und baue Generatoren, Reaktoren und Umspannwerke draußen. Nur Einzelspieler." },
@@ -16,6 +16,8 @@
       "label": { "en": "Floodlights in the yard", "de": "Flutlicht im Hof" } },
     { "key": "scenery", "type": "bool", "default": true,
       "label": { "en": "Sky and grass", "de": "Himmel und Gras" } },
+    { "key": "sign", "type": "bool", "default": true,
+      "label": { "en": "Gate and sign before buying", "de": "Tor und Schild vor dem Kauf" } },
     { "key": "lang", "type": "choice", "default": "auto",
       "label": { "en": "Language of the hints", "de": "Sprache der Hinweise" },
       "options": [ { "value": "auto", "label": { "en": "Like the game", "de": "Wie im Spiel" } }, { "value": "en", "label": "English" }, { "value": "de", "label": "Deutsch" } ] }
