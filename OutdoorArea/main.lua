@@ -75,7 +75,7 @@ end
 -- Everything below belongs to one loaded world. Never touch it after another save was loaded.
 local S = { world = nil }
 local function reset(world)
-  S = { world = world, walls = {}, message_until = 0, confirm_until = 0 }
+  S = { world = world, halls = {}, message_until = 0, confirm_until = 0 }
   Hint.reset()
 end
 
@@ -204,31 +204,33 @@ local function wall_box(loc, like, y1, y2, z1, z2)
   return c
 end
 
--- Replaces the wall by three parts around the doorway. After a move, the parts of the old hall are switched off.
+local function parts_on(hall, on)
+  for _, c in ipairs(hall.parts) do if valid(c) then c:SetCollisionEnabled(on and 3 or 0) end end
+end
+
+-- Three parts around the doorway take over from the wall. The game switches the wall of the hall in use on
+-- again at any time, so it stays on, but shrunk to a sliver inside one of the parts. That way it never blocks
+-- the doorway, and it still tells which hall is in use.
 local function open_wall()
   local wall, loc = east_wall()
-  if not wall then return S.open == true end
+  if not wall then return end
   local id = loc:GetFullName()
-  for other, w in pairs(S.walls) do
-    if other ~= id then for _, c in ipairs(w) do if valid(c) then c:SetCollisionEnabled(0) end end end
-  end
-  local parts = S.walls[id]
-  if parts then
-    for _, c in ipairs(parts) do c:SetCollisionEnabled(3) end
-  else
+  local hall = S.halls[id]
+  if not hall then
     local p, e = wall:K2_GetComponentLocation(), wall:GetScaledBoxExtent()
     local a, b, bottom, top = DOOR.y - DOOR.half, DOOR.y + DOOR.half, p.Z - e.Z, p.Z + e.Z
-    parts = {}
-    S.walls[id] = parts
-    parts[#parts + 1] = wall_box(loc, wall, p.Y - e.Y, a, bottom, top)
-    parts[#parts + 1] = wall_box(loc, wall, b, p.Y + e.Y, bottom, top)
-    parts[#parts + 1] = wall_box(loc, wall, a, b, DOOR.height, top)
+    if p.Y > a - 1 and p.Y < b + 1 then error("the middle of the wall is in the doorway", 0) end
+    hall = { wall = wall, size = { X = e.X, Y = e.Y, Z = e.Z }, parts = {} }
+    S.halls[id] = hall
+    hall.parts[1] = wall_box(loc, wall, p.Y - e.Y, a, bottom, top)
+    hall.parts[2] = wall_box(loc, wall, b, p.Y + e.Y, bottom, top)
+    hall.parts[3] = wall_box(loc, wall, a, b, DOOR.height, top)
   end
-  S.closed_wall = wall
-  wall:SetCollisionEnabled(0)                -- last, so an error above leaves the wall closed
-  S.open = true
+  if wall:GetScaledBoxExtent().Y > 2 then wall:SetBoxExtent({ X = hall.size.X, Y = 1, Z = 1 }, true) end
+  if S.open == id then return end
+  for other, h in pairs(S.halls) do parts_on(h, other == id) end
+  S.open = id
   DCT.log("doorway opened in %s", id:match("[^.]+$"))
-  return true
 end
 
 -- Definitions are loaded late and reloaded with the world, so they are looked up by name every time.
@@ -247,9 +249,11 @@ end
 
 local function close_all()
   remove_yard()
-  for _, w in pairs(S.walls) do for _, c in ipairs(w) do if valid(c) then c:SetCollisionEnabled(0) end end end
-  if valid(S.closed_wall) then S.closed_wall:SetCollisionEnabled(3) end
-  S.open = false
+  for _, h in pairs(S.halls) do
+    if valid(h.wall) then h.wall:SetBoxExtent(h.size, true) end
+    parts_on(h, false)
+  end
+  S.open = nil
   allow_parts(false)
 end
 
