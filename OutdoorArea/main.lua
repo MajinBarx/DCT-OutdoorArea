@@ -163,7 +163,7 @@ end
 local function paint_yard()                              -- seen from the hall: ground, fence, night sky
   local rect, seen, a, b = paint(996, -1)
   local z, f = seen(YARD.x2 - WALL.x - WALL.half)
-  rect(0, a, FLOOR, b, DOOR.height, { 0.004, 0.005, 0.008 })
+  rect(0, a, FLOOR, b, DOOR.height, { 0, 0, 0 })
   rect(1, a, FLOOR, b, z(0), { 0.10, 0.11, 0.12 })
   rect(2, a, seen(250)(0), b, seen(900)(0), { 0.12, 0.131, 0.142 })     -- under the floodlights
   for _, h in ipairs({ 25, 95, 165, 235 }) do rect(2, a, z(h), b, z(h) + 2, STEEL) end
@@ -175,11 +175,11 @@ end
 
 local function paint_hall()                              -- seen from the yard: floor, far wall with light strip
   local rect, seen, a, b = paint(1034, 1)
-  local z = seen(1500)
-  rect(0, a, FLOOR, b, DOOR.height, { 0.012, 0.016, 0.025 })
-  rect(1, a, FLOOR, b, z(0), { 0.05, 0.06, 0.08 })
-  rect(1, a, z(0), b, z(430), { 0.03, 0.045, 0.08 })
-  rect(2, a, z(60), b, z(60) + 2, { 0.25, 0.75, 0.8 })
+  local z = seen(1500)                                   -- bright colours, because little light falls on this side
+  rect(0, a, FLOOR, b, DOOR.height, { 0.05, 0.06, 0.10 })
+  rect(1, a, FLOOR, b, z(0), { 0.38, 0.28, 0.39 })
+  rect(1, a, z(0), b, z(430), { 0.13, 0.13, 0.22 })
+  rect(2, a, z(60), b, z(60) + 2, { 0.6, 1, 1 })
 end
 
 local function build_yard()
