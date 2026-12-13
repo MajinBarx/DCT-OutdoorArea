@@ -132,7 +132,7 @@ local GROUND, STEEL, YELLOW = { 0.16, 0.17, 0.18 }, { 0.32, 0.35, 0.38 }, { 0.9,
 -- Scenery -----------------------------------------------------------------------------
 -- A painted dome instead of the engine's sky atmosphere: that one would also tint the sunlight in the hall.
 
-local SKY, CLOUD, GRASS, BLADE = { 0.5, 0.8, 1 }, { 0.95, 0.97, 1 }, { 0.14, 0.32, 0.07 }, { 0.18, 0.42, 0.08 }
+local SKY, CLOUD, GRASS, BLADE = { 0.10, 0.30, 0.50 }, { 0.95, 0.97, 1 }, { 0.14, 0.32, 0.07 }, { 0.18, 0.42, 0.08 }
 local DOME = { x = 1000, y = -200, r = 13000 }
 
 -- A shape without collision or shadow that other things are not lit by. paint: one material shared by many shapes.
@@ -157,12 +157,7 @@ end
 
 local function build_scenery()
   local function paint(c) return { c[1], c[2], c[3] } end
-  local sky, cloud, grass, blade = paint(SKY), paint(CLOUD), paint(GRASS), paint(BLADE)
-
-  -- Seen from inside, and out of reach of the sun, so the colour is even.
-  local dome = shape("Sphere", DOME.x, DOME.y, 0, { DOME.r * 2, DOME.r * 2, DOME.r * 2 }, sky)
-  dome:SetReverseCulling(true)
-  dome:SetLightingChannels(false, false, true)
+  local cloud, grass, blade = paint(CLOUD), paint(GRASS), paint(BLADE)
 
   local seed = 7                                        -- the same clouds and grass every time
   local function random(a, b)
@@ -198,6 +193,14 @@ local function build_scenery()
       shape("Cone", x + k * 4, y + k * 3, 3 + h * 0.45, { 9, 9, h }, blade, { Pitch = k * 14, Yaw = turn, Roll = 0 })
     end
   end
+
+  -- The inside of a sphere gets no light. The engine's material for screens in the world glows by itself and
+  -- is visible from both sides.
+  local dome = shape("Sphere", DOME.x, DOME.y, 0, { DOME.r * 2, DOME.r * 2, DOME.r * 2 }, paint(SKY))
+  local glow = dome:CreateDynamicMaterialInstance(0,
+    class("/Engine/EngineMaterials/Widget3DPassThrough_Opaque.Widget3DPassThrough_Opaque"), FName("None"))
+  glow:SetTextureParameterValue(FName("SlateUI"), class("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"))
+  glow:SetVectorParameterValue(FName("TintColorAndOpacity"), { R = SKY[1], G = SKY[2], B = SKY[3], A = 1 })
 end
 
 local function build_fence(x1, y1, x2, y2)
