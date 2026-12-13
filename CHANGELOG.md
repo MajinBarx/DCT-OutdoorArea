@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (not released yet)
+## 0.3.0 (2026-12-13, pre-release)
 
 - A yellow gate with a big sign shows where to buy the yard, with the price and the key. After the purchase, it becomes the
   doorway. It can be turned off with the setting "Gate and sign before buying" (`sign`).
