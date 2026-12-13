@@ -149,8 +149,8 @@ local EYE, DISTANCE = 165, 300
 local function paint(front, side)
   local a, b = DOOR.y - DOOR.half, DOOR.y + DOOR.half
   local function rect(layer, y1, z1, y2, z2, color)      -- higher layers lie in front, all behind the frame
-    local x = front + side * layer * 0.3
-    local back = front - side * 3
+    local x = front + side * layer * 0.6
+    local back = front - side * (3 - layer * 0.5)        -- no two layers share a plane, or they would flicker
     block(math.min(x, back), math.max(y1, a), math.max(z1, FLOOR), math.max(x, back), math.min(y2, b), math.min(z2, DOOR.height), color, false)
   end
   local function seen(depth)                             -- height and width on the doorway for something behind it
@@ -166,10 +166,10 @@ local function paint_yard()                              -- seen from the hall: 
   rect(0, a, FLOOR, b, DOOR.height, { 0.004, 0.005, 0.008 })
   rect(1, a, FLOOR, b, z(0), { 0.10, 0.11, 0.12 })
   rect(2, a, seen(250)(0), b, seen(900)(0), { 0.12, 0.131, 0.142 })     -- under the floodlights
-  for _, h in ipairs({ 25, 95, 165, 235 }) do rect(2, a, z(h), b, z(h) + 1.2, STEEL) end
+  for _, h in ipairs({ 25, 95, 165, 235 }) do rect(2, a, z(h), b, z(h) + 2, STEEL) end
   local step = 300 * f
   for i = -math.floor(DOOR.half / step), math.floor(DOOR.half / step) do
-    rect(3, DOOR.y + i * step - 1, z(0), DOOR.y + i * step + 1, z(260), STEEL)
+    rect(3, DOOR.y + i * step - 1.5, z(0), DOOR.y + i * step + 1.5, z(260), STEEL)
   end
 end
 
