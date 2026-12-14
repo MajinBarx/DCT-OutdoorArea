@@ -1,9 +1,0 @@
-{
-  "id": "ExampleMenu",
-  "name": "Example: in-game menu",
-  "version": "0.1.0",
-  "author": "MajinBarx",
-  "description": "Shows how to build a menu in the look of the game. Open it with the Home key. Changes nothing in the game.",
-  "min_modkit": "0.5.1",
-  "multiplayer": "any"
-}

@@ -11,11 +11,6 @@ Installation, settings and limits: [OutdoorArea/README.md](OutdoorArea/README.md
 
 Releases use tags like `OutdoorArea-v0.1.0` and contain one zip with the mod folder.
 
-## For modders
-
-[In-game UI in the look of the game](docs/ingame-ui.md): how to build prompts and menus with the game's own colours and fonts,
-with a toolkit and an example mod in [examples/ExampleMenu](examples/ExampleMenu).
-
 ## License
 
 MIT, see [LICENSE](LICENSE).
