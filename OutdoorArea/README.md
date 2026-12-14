@@ -8,6 +8,16 @@ Buy a fenced yard behind the east wall and build your power equipment outside.
 - **Cables** run through the doorway.
 - All four halls share this wall, so the yard stays in place when you move to another hall.
 
+## Co-op
+
+New in 0.4.0. Tested with two players in a save that already had the yard: the guest walked through the doorway into the
+yard without stutter. **Not tested yet:** buying while a guest is in the session, and building or cabling outside as a guest.
+
+- **Everybody needs the mod in the same version.** A guest without it sees the things in the yard, but the wall stays closed.
+- The host buys the yard and the company pays. The doorway then opens for all players, also for those who join later.
+- Everybody can build outside.
+- The price comes from the host's settings. Lights, scenery and sign are up to each player.
+
 ## Install
 
 1. Install [DCT ModKit](https://github.com/MajinBarx/DCTModKit#installation) 0.3.0 or newer (includes the UE4SS setup).
@@ -42,7 +52,6 @@ Then you have to do repairs outside yourself.
 
 ## Good to know
 
-- Single player only.
 - **Before you remove the mod, move everything inside.** The purchase and what you built stay in your save, but without
   the mod the doorway is closed.
 - Sky and grass are only scenery. You can't leave the yard.

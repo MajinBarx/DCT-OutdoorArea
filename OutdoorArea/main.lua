@@ -4,6 +4,9 @@
 -- the level's own ground reaches to x = 3000. So the yard stays in place when the company moves.
 -- The game refuses parts outside its build zone unless Placement.bIgnoreZones is set on their
 -- definition. The mod sets it for power equipment only, so nothing else can be built outside.
+--
+-- Co-op: everybody needs the mod. The host buys, pays and saves. The game copies its list of XP marks to all
+-- players, so each guest sees the purchase there and builds the same yard on their own PC. Nothing else is sent.
 local Hint = require("hint")
 local Letters = require("letters")
 local cfg = DCT.config({ price = 250000, buy_key = "F6", lights = true, scenery = true, sign = true, lang = "auto" })
@@ -26,10 +29,12 @@ local PARTS = {
 local TEXT = {
   en = { offer = "Buy Outdoor Area", sure = "Confirm purchase",
          poor = "Not enough money for the Outdoor Area", done = "The outdoor area is yours. The passage is open.",
-         failed = "The outdoor area could not be opened. Nothing was charged.", sign = "OUTDOOR AREA", price = "$%s", press = "PRESS %s" },
+         failed = "The outdoor area could not be opened. Nothing was charged.", sign = "OUTDOOR AREA", price = "$%s", press = "PRESS %s",
+         guest = "Only the host can buy the Outdoor Area", opened = "The outdoor area is open.", guest_sign = { "HOST", "BUYS" } },
   de = { offer = "Außenbereich kaufen", sure = "Kauf bestätigen",
          poor = "Nicht genug Geld für den Außenbereich", done = "Der Außenbereich gehört dir. Der Durchgang ist offen.",
-         failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt.", sign = "AUSSENBEREICH", price = "%s $", press = "TASTE %s" },
+         failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt.", sign = "AUSSENBEREICH", price = "%s $", press = "TASTE %s",
+         guest = "Nur der Host kann den Außenbereich kaufen", opened = "Der Außenbereich ist offen.", guest_sign = { "HOST", "KAUFT" } },
 }
 local language = TEXT[cfg.lang] and cfg.lang
 if not language then                 -- "auto": like the game
@@ -65,18 +70,31 @@ local function current_game()
   end
 end
 
+-- The host has a controller for every player, so only the one of this PC counts.
+local function is_local(pc)
+  local ok, r = pcall(function() return pc:IsLocalPlayerController() end)
+  return not ok or r == true
+end
+
 local function current_player(gs)
   local world = gs:GetWorld():GetAddress()
   for _, pc in ipairs(DCT.find_all("DCTPlayerController")) do
     local w = pc:GetWorld()
-    if valid(w) and w:GetAddress() == world and valid(pc.Pawn) then return pc end
+    if valid(w) and w:GetAddress() == world and is_local(pc) and valid(pc.Pawn) then return pc end
   end
+end
+
+-- True in single player and for the host. A guest only has a copy of the game state.
+local function is_host(gs)
+  local ok, r = pcall(function() return gs:HasAuthority() end)
+  if ok and type(r) == "boolean" then return r end
+  return DCT.has_authority()
 end
 
 -- Everything below belongs to one loaded world. Never touch it after another save was loaded.
 local S = { world = nil }
 local function reset(world)
-  S = { world = world, halls = {}, message_until = 0, confirm_until = 0 }
+  S = { world = world, halls = {}, message_until = 0, confirm_until = 0, waited = 0 }
   Hint.reset()
 end
 
@@ -287,7 +305,9 @@ end
 
 local function build_yard()
   S.actors = {}
-  block(1000, YARD.y1, FLOOR - 20, YARD.x2, YARD.y2, FLOOR, GROUND)
+  -- Not movable: on a movable floor, the game sends positions relative to the floor, and the host doesn't know the
+  -- floor of a guest. The guest would be thrown back all the time.
+  block(1000, YARD.y1, FLOOR - 20, YARD.x2, YARD.y2, FLOOR, GROUND).StaticMeshComponent:SetMobility(1)
   build_fence(YARD.x2, YARD.y1, YARD.x2 + 10, YARD.y2)
   build_fence(YARD.x1, YARD.y1 - 10, YARD.x2, YARD.y1)
   build_fence(YARD.x1, YARD.y2, YARD.x2, YARD.y2 + 10)
@@ -327,7 +347,7 @@ end
 -- Before the purchase -----------------------------------------------------------------
 -- A closed gate where the doorway will be, with a sign above it, so that everybody finds the place.
 
-local function build_offer()
+local function build_offer(host)
   local yellow, dark, steel = { 0.9, 0.55, 0.05 }, { 0.01, 0.01, 0.012 }, { 0.2, 0.22, 0.24 }
   local a, b = DOOR.y - DOOR.half, DOOR.y + DOOR.half
   local function plate(front, y1, z1, y2, z2, color)      -- between its front and the wall
@@ -348,8 +368,9 @@ local function build_offer()
   plate(994, a - 12, DOOR.height, b + 12, 342, yellow)    -- low enough for the beams of the garage
   write(T.sign, 311, 228, 26, 993.2, dark)
   plate(994.6, DOOR.y - 102, 110, DOOR.y + 102, 238, dark)
-  write(T.price:format(money(price)), 204, 184, 42, 993.8, yellow)
-  write(T.press:format(tostring(cfg.buy_key)), 143, 184, 40, 993.8, yellow)
+  -- The price of the host counts, and a guest doesn't know it.
+  write(host and T.price:format(money(price)) or T.guest_sign[1], 204, 184, 42, 993.8, yellow)
+  write(host and T.press:format(tostring(cfg.buy_key)) or T.guest_sign[2], 143, 184, 40, 993.8, yellow)
 end
 
 local function remove_offer()
@@ -357,7 +378,7 @@ local function remove_offer()
   S.offer = nil
 end
 
-local function show_offer(on)
+local function show_offer(on, host)
   if not on then
     if S.offer then remove_offer() end
     return
@@ -365,7 +386,7 @@ local function show_offer(on)
   if S.offer or S.no_offer then return end
   local yard = S.actors
   S.actors = {}
-  local ok, e = pcall(build_offer)
+  local ok, e = pcall(build_offer, host)
   S.offer, S.actors = S.actors, yard
   if not ok then                                          -- the yard can still be bought without it
     S.no_offer = true
@@ -470,8 +491,6 @@ end
 
 local function say(s, seconds) S.message, S.message_until = { text = s }, os.clock() + seconds end
 
-local function solo(gs) return DCT.has_authority() and gs.PlayerArray:GetArrayNum() == 1 end
-
 local function near_door(pc)
   local pawn = pc.Pawn
   if not valid(pawn) then return false end
@@ -484,7 +503,7 @@ local function buy()
   if not gs or S.world ~= ready_world or S.failed then return end
   local pc = current_player(gs)
   if not pc then return end
-  if not solo(gs) or owned(gs) or not near_door(pc) then return end
+  if not is_host(gs) or owned(gs) or not near_door(pc) then return end
   if not gs:CanAfford(price) then return end
   if os.clock() > S.confirm_until then S.confirm_until = os.clock() + 6; return end
   S.confirm_until = 0
@@ -513,19 +532,31 @@ local function tick()
   if id ~= S.world then reset(id); DCT.log("world: %s", tostring(id and id:match("[^.]+$"))) end
   if not gs or S.failed then return end
   S.world_obj = gs:GetWorld()
-  local mine = owned(gs)
+  if not S.hall then                                     -- a guest gets the hall in use a moment later
+    if not east_wall() then return end
+    S.hall = true
+    S.host = is_host(gs)
+    DCT.log("playing as %s", S.host and "host" or "guest")
+  end
+  local mine, host = owned(gs), S.host
   if mine then
     local ok, e = pcall(open_all)
     if not ok then S.failed = true; pcall(close_all); error(e, 0) end   -- once, not twice a second
-  elseif S.count ~= 0 then allow_parts(false); S.count = 0 end
-  show_offer(cfg.sign and not mine and solo(gs))
+    if not host and S.waited > 4 then say(T.opened, 6) end              -- the host bought it just now
+    S.waited = 0
+  else
+    S.waited = S.waited + 1
+    if S.count ~= 0 then allow_parts(false); S.count = 0 end
+  end
+  show_offer(cfg.sign and not mine, host)
   local pc = current_player(gs)
   if not pc then return end
   local msg
   if os.clock() < S.message_until then msg = S.message
-  elseif not mine and solo(gs) and near_door(pc) then
+  elseif not mine and near_door(pc) then
     local cost = T.price:format(money(price))
-    if not gs:CanAfford(price) then msg = { text = T.poor, sub = cost }
+    if not host then msg = { text = T.guest }
+    elseif not gs:CanAfford(price) then msg = { text = T.poor, sub = cost }
     else msg = { key = tostring(cfg.buy_key), text = os.clock() < S.confirm_until and T.sure or T.offer, sub = cost } end
   end
   Hint.show(pc, msg)

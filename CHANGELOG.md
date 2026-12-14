@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-12-14, pre-release)
+
+- Co-op: the host buys the yard, and it opens for all players who have the mod. Tested with two players in a save that
+  already had the yard. Buying with a guest in the session and building as a guest are not tested yet.
+- The floor of the yard is no longer movable, because guests would be thrown back on it.
+
 ## 0.3.0 (2026-12-13, pre-release)
 
 - A yellow gate with a big sign shows where to buy the yard, with the price and the key. After the purchase, it becomes the
