@@ -20,14 +20,14 @@ yard without stutter. **Not tested yet:** buying while a guest is in the session
 
 ## Install
 
-1. Install [DCT ModKit](https://github.com/MajinBarx/DCTModKit#installation) 0.3.0 or newer (includes the UE4SS setup).
+1. Install [DCT ModKit](https://github.com/ModworksDCT/DCTModKit#installation) 0.3.0 or newer (includes the UE4SS setup).
 2. **Back up your saves** (`%LOCALAPPDATA%\AITycoon\Saved\SaveGames`).
 3. Extract the zip into `DataCenter Tycoon\DCTMods\`, so that `DCTMods\OutdoorArea\mod.json` exists.
 4. Restart the game.
 
 ## Settings
 
-Change them in the DCT Launcher, or create `DCTMods\OutdoorArea\config.json`. Restart the game afterwards.
+Change them in the ModRack Launcher, or create `DCTMods\OutdoorArea\config.json`. Restart the game afterwards.
 
 | Key | Default | Meaning |
 |---|---|---|
