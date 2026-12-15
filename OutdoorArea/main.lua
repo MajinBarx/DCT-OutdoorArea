@@ -9,7 +9,7 @@
 -- players, so each guest sees the purchase there and builds the same yard on their own PC. Nothing else is sent.
 local Hint = require("hint")
 local Letters = require("letters")
-local cfg = DCT.config({ price = 250000, buy_key = "F6", lights = true, scenery = true, sign = true, lang = "auto" })
+local cfg = DCT.config({ price = 45000000, buy_key = "E", lights = true, scenery = true, sign = true, lang = "auto" })
 
 local MARK = "Mod_OutdoorArea"     -- kept in the save's own list of XP marks
 local LOCATION = 7                 -- EDCTFinanceCategory::Location
@@ -44,7 +44,7 @@ if not language then                 -- "auto": like the game
   if ok and TEXT[s] then language = s end
 end
 local T = TEXT[language]
-local price = math.floor(math.max(0, tonumber(cfg.price) or 250000))
+local price = math.floor(math.max(0, tonumber(cfg.price) or 45000000))
 
 local function valid(o)
   if o == nil then return false end
@@ -491,11 +491,30 @@ end
 
 local function say(s, seconds) S.message, S.message_until = { text = s }, os.clock() + seconds end
 
+-- E is also the game's key for using things, and the ops screen is next to the gate. So, like the game's own
+-- prompts, the gate only counts while the player looks at it from close by.
+local function looks_at_gate(pc)
+  local ok, hit = pcall(function()
+    local cam = pc.PlayerCameraManager
+    local p, r = cam:GetCameraLocation(), cam:GetCameraRotation()
+    local pitch, yaw = math.rad(r.Pitch), math.rad(r.Yaw)
+    local dx, dy, dz = math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch)
+    if dx < 0.05 then return false end
+    local t = (996 - p.X) / dx                            -- where the view meets the gate
+    if t < 0 or t > 450 then return false end
+    local y, z = p.Y + dy * t, p.Z + dz * t
+    return math.abs(y - DOOR.y) < DOOR.half + 12 and z > 0 and z < 342
+  end)
+  if ok then return hit end
+  if not S.no_aim then S.no_aim = true; DCT.warn("view not readable, the gate counts from anywhere near it: %s", tostring(hit)) end
+  return true
+end
+
 local function near_door(pc)
   local pawn = pc.Pawn
   if not valid(pawn) then return false end
   local p = pawn:K2_GetActorLocation()
-  return p.X > 600 and p.X < 1000 and math.abs(p.Y - DOOR.y) < 300
+  return p.X > 600 and p.X < 1000 and math.abs(p.Y - DOOR.y) < 300 and looks_at_gate(pc)
 end
 
 local function buy()

@@ -2,7 +2,7 @@
 
 Buy a fenced yard behind the east wall and build your power equipment outside.
 
-- **Buying:** look for the yellow gate with the big sign, left of the ops screen. Stand in front of it and press F6 twice. $250,000 by default, once per save.
+- **Buying:** look for the yellow gate with the big sign, left of the ops screen. Stand in front of it and look at it and press E twice. $45,000,000 by default, once per save: it is meant for the late game.
 - **What can be built outside:** generators, gas turbine, reactors, substation, transformers, switchgear, UPS, combiners,
   power distributors, junctions and repeaters, floor cable shelves and radiation shielding. Nothing else.
 - **Cables** run through the doorway.
@@ -31,8 +31,8 @@ Change them in the DCT Launcher, or create `DCTMods\OutdoorArea\config.json`. Re
 
 | Key | Default | Meaning |
 |---|---|---|
-| `price` | `250000` | Price of the yard |
-| `buy_key` | `"F6"` | Key to buy it |
+| `price` | `45000000` | Price of the yard |
+| `buy_key` | `"E"` | Key to buy it. It only counts while you look at the gate |
 | `lights` | `true` | Floodlights in the yard |
 | `scenery` | `true` | Sky, clouds and grass around the yard. Without it, the sky is black |
 | `sign` | `true` | Gate and sign at the wall before you buy the yard |

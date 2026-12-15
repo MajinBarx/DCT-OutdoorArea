@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 (2026-12-15, pre-release)
+
+- The yard is late-game content now: it costs $45,000,000 by default instead of $250,000. The setting allows up to $200,000,000.
+  If the launcher already saved a price for you, that one still counts.
+- Buy with E instead of F6, like using things in the game. It only counts while you look at the gate from close by, so E at the
+  ops screen next to it buys nothing. A key the launcher already saved still counts.
+
 ## 0.4.0 (2026-12-14, pre-release)
 
 - Co-op: the host buys the yard, and it opens for all players who have the mod. Tested with two players in a save that
