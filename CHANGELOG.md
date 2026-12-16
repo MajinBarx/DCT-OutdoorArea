@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 – 2026-12-16
+
+- The water main in the yard showed CLOSED and 0 L/min, although the water flowed: the game keeps one water budget, on
+  its own main in the hall, and counts the coolers on both mains there. The yard's main now shows the same budget.
+- Screenshots in the README.
+
 ## 0.5.0 – 2026-12-16
 
 - **Cooling and water equipment** may now be built in the yard too: chillers, cooling pumps, cooling towers, CDUs,

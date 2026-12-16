@@ -103,4 +103,32 @@ function Mains.place(pc)
   return sent
 end
 
+-- The game keeps one water budget, on its own water main: it counts the coolers on both mains there (seen in game,
+-- 2026-12-16: the hall's main counted a cooler that only hangs on the yard's main), and the yard's main stays at
+-- 0 L/min and shows CLOSED. Host only: shows the same budget on the yard's main. Clients get it by replication.
+local BUDGET = { "WantedLPerMin", "BudgetLPerMin", "Pressure", "Coolers", "TowerCoolers", "StoppedTowerCoolers",
+  "WornTowerCoolers" }
+function Mains.mirror()
+  local game, ours = nil, {}
+  for _, a in ipairs(DCT.placed and DCT.placed("OutdoorWaterMain") or {}) do ours[#ours + 1] = a end
+  if #ours == 0 then return 0 end
+  for _, a in ipairs(DCT.find_all("DCTWaterMain")) do
+    local mine = false
+    for _, o in ipairs(ours) do if o == a or (valid(o) and o:GetFullName() == a:GetFullName()) then mine = true end end
+    if not mine and valid(a) then game = a end
+  end
+  if not game then return 0 end
+  local from = game.Budget
+  for _, o in ipairs(ours) do
+    if valid(o) then
+      local to, changed = o.Budget, false
+      for _, k in ipairs(BUDGET) do
+        if to[k] ~= from[k] then to[k] = from[k]; changed = true end
+      end
+      if changed then pcall(function() o:OnRep_Budget() end) end
+    end
+  end
+  return #ours
+end
+
 return Mains

@@ -752,6 +752,7 @@ local function tick()
     local ok, e = pcall(sockets_tick, gs, pc, host)
     if not ok and S.sockets_error ~= e then S.sockets_error = e; DCT.warn("wall sockets: %s", tostring(e)) end
   end
+  if mine and cfg.mains and host then pcall(Mains.mirror) end
   if mine and cfg.mains then
     local ok, e = pcall(mains_tick, gs, pc, host)
     if not ok and S.mains_error ~= e then S.mains_error = e; DCT.warn("yard water main: %s", tostring(e)) end
