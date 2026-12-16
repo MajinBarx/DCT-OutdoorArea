@@ -73,5 +73,5 @@ Then you have to do repairs outside yourself.
 - Sky and grass are only scenery. You can't leave the yard.
 - The view in the yellow frame is painted, because the hall is one 3D model that can't be cut. Just walk through it.
 - The mod changes no game files and no game code.
-- The live view and the idea of sockets through the wall come from "The Office" by p0st21 (MIT License, see
+- The idea and the projection of the live view come from "The Office" by p0st21 (MIT License, see
   `LICENSE-TheOffice.txt`).

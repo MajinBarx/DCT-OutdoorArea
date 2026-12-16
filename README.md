@@ -22,6 +22,12 @@ Installation, settings and limits: [OutdoorArea/README.md](OutdoorArea/README.md
 
 Releases use tags like `OutdoorArea-v0.1.0` and contain one zip with the mod folder.
 
+## Credits
+
+The idea and the projection of the live view through the doorway come from
+[The Office](https://github.com/p0st21/DCT-TheOffice) by p0st21 (MIT License, notice in
+`OutdoorArea/LICENSE-TheOffice.txt`).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

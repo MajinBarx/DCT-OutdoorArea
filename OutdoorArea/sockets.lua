@@ -5,7 +5,6 @@
 -- build call in the yard against the wall. The mod hides its box and moves its two sockets onto the two faces of the
 -- wall. The game saves the repeaters like anything else that was built; the moved sockets are not saved, so they are
 -- moved again whenever a repeater starts (also while a save loads).
--- The idea of moving a device's sockets through a wall comes from "The Office" by p0st21 (MIT License).
 local Sockets = {}
 
 Sockets.X = 1062.5           -- the repeaters, on the 25 cm grid outside the hall (measured in game, 2026-12-16)
