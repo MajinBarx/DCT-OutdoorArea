@@ -1,0 +1,106 @@
+-- A second water main and a second sewer at the back fence of the yard. The ones in the hall stay.
+--
+-- The game saves cables to its own water main and sewer by their names in the map. An object that a mod spawns gets
+-- another name every time, so its cables would be lost on loading. So both are new buildables (buildables/mains.json,
+-- copies of the water and drain repeater) whose build definition places the game's own water main or sewer: the
+-- game then saves them like anything that was built, with their cables. The mod places them once after the purchase,
+-- for free. They can't be built from the menu (unlocked at level 99); the game checks that level for the mod's own
+-- request too ("Requires level 99", seen in game 2026-12-16), so it is lowered for that one request.
+local Mains = {}
+
+Mains.LIST = {
+  -- x, y: the places the game accepts on its grid, with yaw 180 (facing the hall like theirs). The grid goes by the
+  -- object's own size, so the two differ (tried in game, 2026-12-16).
+  { id = "OutdoorWaterMain", class = "/Script/AITycoon.DCTWaterMain", x = 2890, y = 1112.5 },
+  { id = "OutdoorSewer", class = "/Script/AITycoon.DCTSewer", x = 2892.5, y = 912.5 },
+}
+Mains.MARK = "Mod_OutdoorArea_Mains"
+Mains.BACK = { x1 = 2895, x2 = 2912, y1 = 830, y2 = 1195, z2 = 260 }   -- a wall behind both, in front of the fence
+local GRID_MODE = 1
+local KSL = "/Script/Engine.Default__KismetSystemLibrary"
+local PROGRESSION = "/Game/DCT/Data/DA_DCT_Progression.DA_DCT_Progression"
+
+local function valid(o)
+  if o == nil then return false end
+  local ok, r = pcall(function() return o:IsValid() end)
+  return ok and r == true
+end
+
+-- Points the build definitions at the game's water main and sewer, and lets them stand outside the build zone.
+-- The ModKit may make the definitions anew (when the build catalog loads again), so this runs again and again.
+-- Returns how many definitions are ready.
+function Mains.prepare()
+  if not DCT.buildable then return 0 end
+  local ksl = StaticFindObject(KSL)
+  if not valid(ksl) then return 0 end
+  local n = 0
+  for _, m in ipairs(Mains.LIST) do
+    local def = DCT.buildable(m.id)
+    local class = StaticFindObject(m.class)
+    if def and valid(class) then
+      local now = ksl:Conv_SoftClassReferenceToClass(def.ActorClass)
+      if not (valid(now) and now:GetFullName() == class:GetFullName()) then
+        local soft = ksl:Conv_ClassToSoftClassReference(class)
+        local back = ksl:Conv_SoftClassReferenceToClass(soft)
+        -- Check before writing: a wrong value in a soft reference could crash the game.
+        if not (valid(back) and back:GetFullName() == class:GetFullName()) then error("no reference to " .. m.class, 0) end
+        def.ActorClass = soft
+        DCT.log("%s places %s", m.id, m.class)
+      end
+      if DCT.get(def, "Placement.bIgnoreZones") ~= true then DCT.set(def, "Placement.bIgnoreZones", true) end
+      n = n + 1
+    end
+  end
+  return n
+end
+
+function Mains.placed(m)
+  local list = DCT.placed and DCT.placed(m.id) or {}
+  return #list
+end
+
+-- The unlock row of a build definition, or nil.
+local function unlock_row(def)
+  local ksl, prog = StaticFindObject(KSL), StaticFindObject(PROGRESSION)
+  local ok, row = pcall(function()
+    local rows = prog.BuildableUnlocks
+    for i = 1, #rows do
+      local o = ksl:Conv_SoftObjectReferenceToObject(rows[i].Definition)
+      if valid(o) and o:GetFullName() == def:GetFullName() then return rows[i] end
+    end
+  end)
+  return ok and row or nil
+end
+
+-- Host only: asks the game to place the missing ones. Returns how many were asked for.
+function Mains.place(pc)
+  local builder = pc:GetBuilder()
+  local s = StaticFindObject("/Script/BaquBuild.Default__BaquBuildSettings")
+  local was = valid(s) and s.MaxBuildDistance
+  if was then s.MaxBuildDistance = 1000000 end
+  local ok, sent = pcall(function()
+    local n = 0
+    for _, m in ipairs(Mains.LIST) do
+      local def = DCT.buildable(m.id)
+      if not def then error(m.id .. " is not ready", 0) end
+      if Mains.placed(m) == 0 then
+        local row = unlock_row(def)
+        local level = row and row.Level
+        if level then row.Level = 1 end
+        local sent, e = pcall(function()
+          builder:ServerRequestPlace(def, { Rotation = { X = 0, Y = 0, Z = 1, W = 0 },
+            Translation = { X = m.x, Y = m.y, Z = 0.6 }, Scale3D = { X = 1, Y = 1, Z = 1 } }, GRID_MODE, nil, nil, 0)
+        end)
+        if level then row.Level = level end
+        if not sent then error(e, 0) end
+        n = n + 1
+      end
+    end
+    return n
+  end)
+  if was then s.MaxBuildDistance = was end
+  if not ok then error(sent, 0) end
+  return sent
+end
+
+return Mains

@@ -1,0 +1,22 @@
+{
+  "buildables": [
+    {
+      "id": "OutdoorWaterMain",
+      "base": "WaterRepeater",
+      "name": "Yard water main",
+      "description": "A second water main, at the back fence of the Outdoor Area. Placed by the Outdoor Area mod.",
+      "price": 0,
+      "refund": 0,
+      "unlock_level": 99
+    },
+    {
+      "id": "OutdoorSewer",
+      "base": "DrainRepeater",
+      "name": "Yard sewer",
+      "description": "A second sewer, at the back fence of the Outdoor Area. Placed by the Outdoor Area mod.",
+      "price": 0,
+      "refund": 0,
+      "unlock_level": 99
+    }
+  ]
+}

@@ -9,7 +9,10 @@
 -- players, so each guest sees the purchase there and builds the same yard on their own PC. Nothing else is sent.
 local Hint = require("hint")
 local Letters = require("letters")
-local cfg = DCT.config({ price = 45000000, buy_key = "E", lights = true, scenery = true, sign = true, lang = "auto" })
+local Portal = require("portal")
+local Sockets = require("sockets")
+local Mains = require("mains")
+local cfg = DCT.config({ price = 45000000, buy_key = "E", lights = true, scenery = true, sign = true, live = true, sockets = true, mains = true, lang = "auto" })
 
 local MARK = "Mod_OutdoorArea"     -- kept in the save's own list of XP marks
 local LOCATION = 7                 -- EDCTFinanceCategory::Location
@@ -22,7 +25,13 @@ local PARTS = {
   "DieselGenerator", "GasGenerator", "GasTurbine", "MicroReactor", "MiniReactor",
   "Substation", "HVCombiner", "MVCombiner", "MVSwitchgear", "Transformer", "TransformerLarge", "Ups", "UpsLarge",
   "HVRepeater", "MVRepeater", "PowerRepeater", "PowerCombiner", "PowerJunction",
-  "PowerDistributor", "PowerDistributor3", "PowerDistributor8",
+  "PowerDistributor", "PowerDistributor3", "PowerDistributor8", "PowerDistributor12",
+  -- cooling and water
+  "Chiller", "CoolingPump", "AirRepeater", "BufferTank", "CoolantDistributionUnit", "CoolingTower", "CryoPlant",
+  "ImmersionTank", "CoolantCombiner", "CoolantJunction", "CoolantManifold", "CoolantManifold3", "CoolantManifold8",
+  "CoolantManifold12", "DrainCollector", "DrainCollector3", "DrainCollector8", "DrainCollector12", "DrainJunction",
+  "DrainRepeater", "ReverseOsmosis", "WaterCombiner", "WaterFilter", "WaterJunction", "WaterManifold",
+  "WaterManifold3", "WaterManifold8", "WaterManifold12", "WaterRepeater", "WaterTreatment", "PipeShelf", "PipeShelf_1x1",
   "CableShelf", "CableShelf_1x1", "ShieldBlock", "ShieldPost",
 }
 
@@ -30,11 +39,19 @@ local TEXT = {
   en = { offer = "Buy Outdoor Area", sure = "Confirm purchase",
          poor = "Not enough money for the Outdoor Area", done = "The outdoor area is yours. The passage is open.",
          failed = "The outdoor area could not be opened. Nothing was charged.", sign = "OUTDOOR AREA", price = "$%s", press = "PRESS %s",
-         guest = "Only the host can buy the Outdoor Area", opened = "The outdoor area is open.", guest_sign = { "HOST", "BUYS" } },
+         guest = "Only the host can buy the Outdoor Area", opened = "The outdoor area is open.", guest_sign = { "HOST", "BUYS" },
+         sockets_done = "New connections in the wall: %s.", power = "%d power right of the ops screen",
+         water = "%d water", drain = "%d drain right of the sewer", also = " and ",
+         mains_done = "A second water main and sewer stand at the back fence of the yard.",
+         sockets_failed = "The wall connections could not be built: %s" },
   de = { offer = "Außenbereich kaufen", sure = "Kauf bestätigen",
          poor = "Nicht genug Geld für den Außenbereich", done = "Der Außenbereich gehört dir. Der Durchgang ist offen.",
          failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt.", sign = "AUSSENBEREICH", price = "%s $", press = "TASTE %s",
-         guest = "Nur der Host kann den Außenbereich kaufen", opened = "Der Außenbereich ist offen.", guest_sign = { "HOST", "KAUFT" } },
+         guest = "Nur der Host kann den Außenbereich kaufen", opened = "Der Außenbereich ist offen.", guest_sign = { "HOST", "KAUFT" },
+         sockets_done = "Neue Anschlüsse in der Wand: %s.", power = "%d Strom rechts vom Ops-Bildschirm",
+         water = "%d Wasser", drain = "%d Abwasser rechts vom Abfluss", also = " und ",
+         mains_done = "Ein zweiter Water Main und Sewer stehen am hinteren Zaun im Hof.",
+         sockets_failed = "Die Wandanschlüsse konnten nicht gebaut werden: %s" },
 }
 local language = TEXT[cfg.lang] and cfg.lang
 if not language then                 -- "auto": like the game
@@ -102,17 +119,20 @@ end
 
 local function marks(gs) return gs:GetProgression().XPMarks end
 
-local function owned(gs)
+local function has_mark(gs, mark)
   local found = false
-  marks(gs):ForEach(function(_, e) if e:get():ToString() == MARK then found = true end end)
+  marks(gs):ForEach(function(_, e) if e:get():ToString() == mark then found = true end end)
   return found
 end
 
-local function set_owned(gs)
+local function add_mark(gs, mark)
   local list = marks(gs)
-  list[list:GetArrayNum() + 1] = FName(MARK)
-  return owned(gs)
+  list[list:GetArrayNum() + 1] = FName(mark)
+  return has_mark(gs, mark)
 end
+
+local function owned(gs) return has_mark(gs, MARK) end
+local function set_owned(gs) return add_mark(gs, MARK) end
 
 -- Yard ----------------------------------------------------------------------------
 
@@ -147,6 +167,7 @@ local function block(x1, y1, z1, x2, y2, z2, color, solid)
 end
 
 local GROUND, STEEL, YELLOW = { 0.16, 0.17, 0.18 }, { 0.32, 0.35, 0.38 }, { 0.9, 0.55, 0.05 }
+local WATER, DRAIN = { 0.05, 0.4, 0.95 }, { 0.55, 0.33, 0.12 }    -- like the game's water main and sewer
 
 -- Scenery -----------------------------------------------------------------------------
 -- A painted dome instead of the engine's sky atmosphere: that one would also tint the sunlight in the hall.
@@ -303,8 +324,70 @@ local function paint_hall()                              -- seen from the yard: 
   rect(2, a, z(60), b, z(60) + 2, { 0.6, 1, 1 })
 end
 
+-- The actors that fn() adds to S.actors.
+local function made_by(fn)
+  local first = #S.actors + 1
+  fn()
+  local list = {}
+  for i = first, #S.actors do list[#list + 1] = S.actors[i] end
+  return list
+end
+
+-- With the live view, the painted views only show while its camera rests: from far away or from the side.
+local function build_live_view(hall_side, yard_side)
+  local door = { y1 = DOOR.y - DOOR.half, y2 = DOOR.y + DOOR.half, z1 = FLOOR, z2 = DOOR.height }
+  local ok, e = pcall(function()
+    local views = {
+      -- From the hall: the panel in front of the painted view; the cut behind the yard's outer wall.
+      Portal.create({ world = S.world_obj, door = door, side = 1, plane = 997, cut = 1035.5, view = 2 * DOME.r,
+        list = S.actors, leaf = hall_side }),
+      -- From the yard: the hall is what we want to see, so the cut lies just in front of the hall's inner face.
+      Portal.create({ world = S.world_obj, door = door, side = -1, plane = 1035, cut = 999.5, view = 2 * DOME.r,
+        list = S.actors, leaf = yard_side }),
+    }
+    local painted = {}
+    for _, a in ipairs(hall_side) do painted[#painted + 1] = a end
+    for _, a in ipairs(yard_side) do painted[#painted + 1] = a end
+    Portal.hide(views, painted)
+    S.views = views
+  end)
+  if not ok then
+    S.views = nil
+    DCT.warn("no live view, the doorway stays painted: %s", tostring(e))
+    for _, a in ipairs(hall_side) do pcall(function() a:SetActorHiddenInGame(false) end) end
+    for _, a in ipairs(yard_side) do pcall(function() a:SetActorHiddenInGame(false) end) end
+  end
+end
+
+-- For each row of connections a plate behind it and a sign above it, on both faces of the wall. No collision.
+local SIGNS = { power = { Letters.BOLT, YELLOW }, water = { Letters.DROP, WATER }, drain = { Letters.DROP, DRAIN } }
+local function build_socket_signs()
+  local dark = { 0.02, 0.02, 0.025 }
+  for _, g in ipairs(Sockets.fitting(S.wall_end)) do
+    local y1, y2 = g.y1 - Sockets.STEP / 2 + 2, g.y2 + Sockets.STEP / 2 - 2
+    local z1, z2 = FLOOR + Sockets.HEIGHT - 14, FLOOR + Sockets.HEIGHT + 14
+    local glyph, color = SIGNS[g.kind][1], SIGNS[g.kind][2]
+    for _, f in ipairs({ { back = 999.8, front = 998.6, out = -1 }, { back = 1033.2, front = 1034.4, out = 1 } }) do
+      local x1, x2 = math.min(f.back, f.front), math.max(f.back, f.front)
+      block(x1, y1, z1, x2, y2, z2, dark, false)
+      -- the sign in block dots, the right way round from the side the face looks to
+      local boxes, dots = Letters.boxes(glyph)
+      local d = 6
+      local lx1, lx2 = f.front + f.out * 0.1, f.front + f.out * 0.8
+      if lx1 > lx2 then lx1, lx2 = lx2, lx1 end
+      local mid, bottom = (y1 + y2) / 2, z2 + 8
+      for _, q in ipairs(boxes) do
+        local u1, u2 = (q[1] - dots / 2) * d, (q[1] + q[3] - dots / 2) * d
+        if f.out > 0 then u1, u2 = -u2, -u1 end            -- from the hall, +Y is on the right; from the yard, on the left
+        block(lx1, mid + u1, bottom + q[2] * d, lx2, mid + u2, bottom + (q[2] + q[4]) * d, color, false)
+      end
+    end
+  end
+end
+
 local function build_yard()
   S.actors = {}
+  S.views = nil
   -- Not movable: on a movable floor, the game sends positions relative to the floor, and the host doesn't know the
   -- floor of a guest. The guest would be thrown back all the time.
   block(1000, YARD.y1, FLOOR - 20, YARD.x2, YARD.y2, FLOOR, GROUND).StaticMeshComponent:SetMobility(1)
@@ -321,8 +404,16 @@ local function build_yard()
     block(x[1] - 2, b, FLOOR, x[2] + 2, b + 12, DOOR.height + 12, YELLOW, false)
     block(x[1] - 2, a - 12, DOOR.height, x[2] + 2, b + 12, DOOR.height + 12, YELLOW, false)
   end
-  paint_yard()
-  paint_hall()
+  if cfg.mains then                                       -- a wall for the second water main and sewer to hang on
+    local b = Mains.BACK
+    block(b.x1, b.y1, FLOOR, b.x2, b.y2, b.z2, { 0.55, 0.56, 0.58 }, true)
+  end
+  if cfg.sockets then
+    local ok, e = pcall(build_socket_signs)               -- only looks
+    if not ok then DCT.warn("no socket signs: %s", tostring(e)) end
+  end
+  local hall_side, yard_side = made_by(paint_yard), made_by(paint_hall)
+  if cfg.live then build_live_view(hall_side, yard_side) end
   if cfg.scenery then
     local ok, e = pcall(build_scenery)                  -- only looks, so the yard works without it
     if not ok then DCT.warn("scenery incomplete: %s", tostring(e)) end
@@ -341,7 +432,7 @@ end
 
 local function remove_yard()
   for _, a in ipairs(S.actors or {}) do if valid(a) then a:K2_DestroyActor() end end
-  S.actors, S.built = nil, false
+  S.actors, S.built, S.views = nil, false, nil
 end
 
 -- Before the purchase -----------------------------------------------------------------
@@ -487,9 +578,93 @@ local function open_all()
   if n ~= S.count then S.count = n; DCT.log("%d of %d parts allowed outside", n, #PARTS) end
 end
 
--- Buying ------------------------------------------------------------------------------
-
 local function say(s, seconds) S.message, S.message_until = { text = s }, os.clock() + seconds end
+
+-- Wall sockets --------------------------------------------------------------------------
+
+-- The game doesn't save the moved sockets, so each repeater of ours is dressed as soon as it starts, also on guests.
+if DCT.on_begin_play then DCT.on_begin_play(function(a) if cfg.sockets then Sockets.dress(a) end end) end
+
+local last_build = nil                                    -- the game's answer to the last build request
+DCT.hook("/Script/BaquBuild.BaquBuilderComponent:ClientBuildResult", function(_, ok, _, reason)
+  local r = ""
+  pcall(function() r = reason:get():ToString() end)
+  last_build = { ok = ok:get(), reason = r }
+end)
+
+local function sockets_tick(gs, pc, host)
+  local groups = Sockets.fitting(S.wall_end)
+  for _, g in ipairs(groups) do
+    for _, a in pairs(Sockets.find(g)) do
+      if not Sockets.dressed(a) then Sockets.dress(a) end
+    end
+  end
+  if not host or not pc or S.sockets_tried or not S.open then return end
+  S.sockets_tried = true
+  local todo = {}
+  for _, g in ipairs(groups) do if not has_mark(gs, g.mark) then todo[#todo + 1] = g end end
+  if #todo == 0 then return end
+  local world = S.world
+  last_build = nil
+  for _, g in ipairs(todo) do DCT.log("asked the game to build %d %s connections", Sockets.place(pc, g), g.kind) end
+  DCT.after(1500, function()
+    if S.world ~= world then return end
+    local done, missing = {}, {}
+    for _, g in ipairs(todo) do
+      local n = 0
+      for _, a in pairs(Sockets.find(g)) do n = n + 1; Sockets.dress(a) end
+      if n == g.count then
+        add_mark(gs, g.mark)
+        done[#done + 1] = T[g.kind]:format(n)
+        DCT.log("%s connections ready", g.kind)
+      else
+        missing[#missing + 1] = ("%d of %d %s"):format(n, g.count, g.kind)
+      end
+    end
+    if #missing > 0 then
+      local why = last_build and last_build.reason ~= "" and last_build.reason or "?"
+      DCT.warn("wall connections missing: %s: %s", table.concat(missing, ", "), why)
+      say(T.sockets_failed:format(why), 10)
+    else
+      local list = done[#done]
+      if #done > 1 then list = table.concat(done, ", ", 1, #done - 1) .. T.also .. list end
+      say(T.sockets_done:format(list), 8)
+    end
+  end)
+end
+
+-- Second water main and sewer ------------------------------------------------------------
+
+DCT.every(1000, function()                                -- also in the main menu, before a save loads
+  if not cfg.mains then return end
+  local ok, e = pcall(Mains.prepare)
+  if not ok and S.mains_error ~= e then S.mains_error = e; DCT.warn("yard water main: %s", tostring(e)) end
+end)
+
+local function mains_tick(gs, pc, host)
+  if not host or not pc or S.mains_tried or not S.open or has_mark(gs, Mains.MARK) then return end
+  if Mains.prepare() < #Mains.LIST then return end       -- not ready yet: try again
+  S.mains_tried = true
+  local world = S.world                                   -- last_build stays: it may hold the wall's answer
+  DCT.log("asked the game to place %d yard mains", Mains.place(pc))
+  DCT.after(1500, function()
+    if S.world ~= world then return end
+    local n = 0
+    for _, m in ipairs(Mains.LIST) do if Mains.placed(m) > 0 then n = n + 1 end end
+    if n == #Mains.LIST then
+      add_mark(gs, Mains.MARK)
+      if os.clock() < S.message_until then say(S.message.text .. " " .. T.mains_done, 10)   -- after the wall's news
+      else say(T.mains_done, 8) end
+      DCT.log("yard mains ready")
+    else
+      local why = last_build and last_build.reason ~= "" and last_build.reason or "?"
+      DCT.warn("only %d of %d yard mains were placed: %s", n, #Mains.LIST, why)
+      say(T.sockets_failed:format(why), 10)
+    end
+  end)
+end
+
+-- Buying ------------------------------------------------------------------------------
 
 -- E is also the game's key for using things, and the ops screen is next to the gate. So, like the game's own
 -- prompts, the gate only counts while the player looks at it from close by.
@@ -552,8 +727,11 @@ local function tick()
   if not gs or S.failed then return end
   S.world_obj = gs:GetWorld()
   if not S.hall then                                     -- a guest gets the hall in use a moment later
-    if not east_wall() then return end
+    local wall, loc = east_wall()
+    if not wall then return end
     S.hall = true
+    S.wall_end = 281                                     -- the end of the shortest hall's east wall, if unknown
+    pcall(function() local o, e = {}, {}; loc:GetActorBounds(false, o, e, false); S.wall_end = o.Y + e.Y end)
     S.host = is_host(gs)
     DCT.log("playing as %s", S.host and "host" or "guest")
   end
@@ -569,6 +747,15 @@ local function tick()
   end
   show_offer(cfg.sign and not mine, host)
   local pc = current_player(gs)
+  S.pc = pc
+  if mine and cfg.sockets then
+    local ok, e = pcall(sockets_tick, gs, pc, host)
+    if not ok and S.sockets_error ~= e then S.sockets_error = e; DCT.warn("wall sockets: %s", tostring(e)) end
+  end
+  if mine and cfg.mains then
+    local ok, e = pcall(mains_tick, gs, pc, host)
+    if not ok and S.mains_error ~= e then S.mains_error = e; DCT.warn("yard water main: %s", tostring(e)) end
+  end
   if not pc then return end
   local msg
   if os.clock() < S.message_until then msg = S.message
@@ -580,6 +767,19 @@ local function tick()
   end
   Hint.show(pc, msg)
 end
+
+-- The live view follows the player's eye every frame.
+DCT.every(1, function()
+  if not S.views or not S.built or S.world ~= ready_world then return end
+  local ok, e = pcall(function()
+    local pc = S.pc
+    if not valid(pc) then return end
+    local cam = pc.PlayerCameraManager
+    local yaw = math.rad(cam:GetCameraRotation().Yaw)
+    Portal.update(S.views, cam:GetCameraLocation(), { X = math.cos(yaw), Y = math.sin(yaw) })
+  end)
+  if not ok and S.view_error ~= e then S.view_error = e; DCT.warn("live view: %s", tostring(e)) end
+end)
 
 DCT.every(500, function()
   local ok, e = pcall(tick)

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.5.0 – 2026-12-16
+
+- **Cooling and water equipment** may now be built in the yard too: chillers, cooling pumps, cooling towers, CDUs,
+  buffer tanks, cryo plants, immersion tanks, manifolds, drain collectors, water treatment, pipe junctions, repeaters
+  and floor pipe shelves. The power distributor 12 too.
+- **A second water main and sewer** at the back fence of the yard, free; the ones in the hall stay. They are new
+  buildables (`buildables/mains.json`) that place the game's own water main and sewer, so the game saves them with
+  their lines. Without the mod they are gone from a save, with their lines. Setting `mains`.
+- **Connections through the east wall**, built once after the purchase from the game's own repeaters:
+  - 8 power sockets right of the ops screen, power from the yard into the hall ($1,200).
+  - 6 water and 6 drain connections right of the hall's sewer: water from the yard's main or CDUs into the hall, drain
+    lines from the hall to the yard's sewer ($3,300). Only in the Datacenter Hall and Logistics; the east wall of the
+    two smaller halls is too short.
+  - Setting `sockets`.
+- **Live view through the doorway:** up close and facing it, the doorway shows the real other side, from the hall and
+  from the yard. From far away it shows the painted view as before. Setting `live`. Idea and projection from
+  "The Office" by p0st21 (MIT License, notice in `LICENSE-TheOffice.txt`).
+- Needs DCT ModKit 0.6.0 or newer.
+- Tested in single player with game build 27393617: everything above, including lines to the second water main and
+  sewer after saving and loading, and liquid cooling from a CDU in the yard through the wall.
+
 ## 0.4.1 (2026-12-15, pre-release)
 
 - The yard is late-game content now: it costs $45,000,000 by default instead of $250,000. The setting allows up to $200,000,000.

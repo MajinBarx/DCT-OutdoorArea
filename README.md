@@ -1,7 +1,7 @@
 # DCT Outdoor Area
 
 A mod for **DataCenter Tycoon**, built on [DCT ModKit](https://github.com/ModworksDCT/DCTModKit): buy a fenced yard behind the
-east wall and build your generators, reactors and substations outside.
+east wall and build your power, cooling and water equipment outside.
 
 > Unofficial community project. Not affiliated with or endorsed by the developer of DataCenter Tycoon.
 
