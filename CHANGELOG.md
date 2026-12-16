@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 – 2026-12-16
+
+- **A new door.** The doorway left of the ops screen is gone. Instead, an industrial sliding door further left in the
+  east wall, smaller (1.4 × 2.3 m), with hazard stripes, a window and a green sign. It opens by itself when a player or
+  staff comes near, from the hall or from the yard, and shows the live view when open.
+- **Only in the Datacenter Hall.** In the smaller halls there is no door and the yard can't be bought. A yard bought
+  with an older version in a smaller hall stays, with its connections; the door appears in the Datacenter Hall.
+- **Card on the Locations page** of the company menu: buy the yard there with two clicks, or see why you can't. The way
+  of adding the card comes from "The Office" by p0st21 (MIT License).
+- Before buying, the closed door shows the price and the key; E still works there.
+- Tested in single player with game build 27393617: the door, the live view through it and the card. Buying from the
+  card was tested offline only.
+
 ## 0.5.1 – 2026-12-16
 
 - The water main in the yard showed CLOSED and 0 L/min, although the water flowed: the game keeps one water budget, on

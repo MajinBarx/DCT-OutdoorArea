@@ -1,4 +1,5 @@
-Parts of portal.lua (the off-axis projection) come from "The Office" by p0st21:
+Parts of portal.lua (the off-axis projection) and card.lua (the card on the Locations page) come from
+"The Office" by p0st21:
 https://github.com/p0st21/DCT-TheOffice
 
 MIT License

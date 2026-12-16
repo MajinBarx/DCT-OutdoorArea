@@ -12,13 +12,14 @@ local Letters = require("letters")
 local Portal = require("portal")
 local Sockets = require("sockets")
 local Mains = require("mains")
+local Card = require("card")
 local cfg = DCT.config({ price = 45000000, buy_key = "E", lights = true, scenery = true, sign = true, live = true, sockets = true, mains = true, lang = "auto" })
 
 local MARK = "Mod_OutdoorArea"     -- kept in the save's own list of XP marks
 local LOCATION = 7                 -- EDCTFinanceCategory::Location
 local FLOOR = 0.6                  -- floor height of the halls
 local WALL = { x = 1015, half = 15 }
-local DOOR = { y = -525, half = 112.5, height = 280 }   -- between the garage's side wall and the ops screen
+local DOOR = { y = -1360, half = 70, height = 230 }     -- in the east wall of the Datacenter hall, the only hall it has
 local YARD = { x1 = 1030, x2 = 2930, y1 = -1700, y2 = 1300 }
 
 local PARTS = {
@@ -37,21 +38,35 @@ local PARTS = {
 
 local TEXT = {
   en = { offer = "Buy Outdoor Area", sure = "Confirm purchase",
-         poor = "Not enough money for the Outdoor Area", done = "The outdoor area is yours. The passage is open.",
+         poor = "Not enough money for the Outdoor Area", done = "The outdoor area is yours. Its door is in the east wall.",
          failed = "The outdoor area could not be opened. Nothing was charged.", sign = "OUTDOOR AREA", price = "$%s", press = "PRESS %s",
          guest = "Only the host can buy the Outdoor Area", opened = "The outdoor area is open.", guest_sign = { "HOST", "BUYS" },
          sockets_done = "New connections in the wall: %s.", power = "%d power right of the ops screen",
          water = "%d water", drain = "%d drain right of the sewer", also = " and ",
          mains_done = "A second water main and sewer stand at the back fence of the yard.",
-         sockets_failed = "The wall connections could not be built: %s" },
+         sockets_failed = "The wall connections could not be built: %s",
+         door_sign = "OUTDOOR", card_title = "Outdoor Area",
+         card_meta = "A fenced yard behind the east wall of the Datacenter hall, for power, cooling and water equipment. " ..
+           "With power, water and drain connections through the wall and a second water main and sewer.",
+         card_yours = "Yours. The door is in the east wall of the Datacenter hall. It opens when somebody comes near.",
+         card_moved = "Yours. The door opens again once your company works in the Datacenter hall.",
+         card_needs = "Needs the Datacenter hall", card_host = "Host only", card_buy = "Buy $%s", card_confirm = "Confirm $%s",
+         card_owned = "Owned" },
   de = { offer = "Außenbereich kaufen", sure = "Kauf bestätigen",
-         poor = "Nicht genug Geld für den Außenbereich", done = "Der Außenbereich gehört dir. Der Durchgang ist offen.",
+         poor = "Nicht genug Geld für den Außenbereich", done = "Der Außenbereich gehört dir. Die Tür ist in der Ostwand.",
          failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt.", sign = "AUSSENBEREICH", price = "%s $", press = "TASTE %s",
          guest = "Nur der Host kann den Außenbereich kaufen", opened = "Der Außenbereich ist offen.", guest_sign = { "HOST", "KAUFT" },
          sockets_done = "Neue Anschlüsse in der Wand: %s.", power = "%d Strom rechts vom Ops-Bildschirm",
          water = "%d Wasser", drain = "%d Abwasser rechts vom Abfluss", also = " und ",
          mains_done = "Ein zweiter Water Main und Sewer stehen am hinteren Zaun im Hof.",
-         sockets_failed = "Die Wandanschlüsse konnten nicht gebaut werden: %s" },
+         sockets_failed = "Die Wandanschlüsse konnten nicht gebaut werden: %s",
+         door_sign = "AUSSEN", card_title = "Außenbereich",
+         card_meta = "Ein eingezäunter Hof hinter der Ostwand der Datacenter-Halle, für Strom, Kühlung und Wasser. " ..
+           "Mit Strom-, Wasser- und Abwasseranschlüssen durch die Wand und einem zweiten Water Main und Sewer.",
+         card_yours = "Gehört dir. Die Tür ist in der Ostwand der Datacenter-Halle. Sie öffnet sich, wenn jemand davorsteht.",
+         card_moved = "Gehört dir. Die Tür öffnet sich wieder, sobald deine Firma in der Datacenter-Halle arbeitet.",
+         card_needs = "Braucht die Datacenter-Halle", card_host = "Nur der Host", card_buy = "Kaufen: %s $", card_confirm = "Bestätigen: %s $",
+         card_owned = "Gekauft" },
 }
 local language = TEXT[cfg.lang] and cfg.lang
 if not language then                 -- "auto": like the game
@@ -113,6 +128,7 @@ local S = { world = nil }
 local function reset(world)
   S = { world = world, halls = {}, message_until = 0, confirm_until = 0, waited = 0 }
   Hint.reset()
+  Card.reset()
 end
 
 -- Ownership ---------------------------------------------------------------------
@@ -394,16 +410,6 @@ local function build_yard()
   build_fence(YARD.x2, YARD.y1, YARD.x2 + 10, YARD.y2)
   build_fence(YARD.x1, YARD.y1 - 10, YARD.x2, YARD.y1)
   build_fence(YARD.x1, YARD.y2, YARD.x2, YARD.y2 + 10)
-  -- Smaller halls leave a gap between their wall and the yard: an outer wall without the doorway.
-  local a, b = DOOR.y - DOOR.half, DOOR.y + DOOR.half
-  block(1031, YARD.y1, 0, 1033, a, 900, STEEL)
-  block(1031, b, 0, 1033, YARD.y2, 900, STEEL)
-  block(1031, a, DOOR.height, 1033, b, 900, STEEL)
-  for _, x in ipairs({ { 996, 999 }, { 1031, 1034 } }) do
-    block(x[1] - 2, a - 12, FLOOR, x[2] + 2, a, DOOR.height + 12, YELLOW, false)
-    block(x[1] - 2, b, FLOOR, x[2] + 2, b + 12, DOOR.height + 12, YELLOW, false)
-    block(x[1] - 2, a - 12, DOOR.height, x[2] + 2, b + 12, DOOR.height + 12, YELLOW, false)
-  end
   if cfg.mains then                                       -- a wall for the second water main and sewer to hang on
     local b = Mains.BACK
     block(b.x1, b.y1, FLOOR, b.x2, b.y2, b.z2, { 0.55, 0.56, 0.58 }, true)
@@ -412,8 +418,6 @@ local function build_yard()
     local ok, e = pcall(build_socket_signs)               -- only looks
     if not ok then DCT.warn("no socket signs: %s", tostring(e)) end
   end
-  local hall_side, yard_side = made_by(paint_yard), made_by(paint_hall)
-  if cfg.live then build_live_view(hall_side, yard_side) end
   if cfg.scenery then
     local ok, e = pcall(build_scenery)                  -- only looks, so the yard works without it
     if not ok then DCT.warn("scenery incomplete: %s", tostring(e)) end
@@ -430,7 +434,124 @@ local function build_yard()
   end
 end
 
+-- Door ------------------------------------------------------------------------------------
+-- An industrial sliding door on both faces of the wall. The hall can't be cut, so on its side everything stands in
+-- front of the wall's inner face (x = 1000), the leaf even in front of the painted view and the live view.
+
+local SLIDE = 2 * DOOR.half + 12                          -- how far the leaf runs to the side (+Y) when open
+local FRAME, LEAF, RIB, DARK = { 0.05, 0.05, 0.055 }, { 0.36, 0.40, 0.44 }, { 0.26, 0.29, 0.32 }, { 0.02, 0.02, 0.025 }
+local GLASS, HANDLE, GREEN, WHITE = { 0.03, 0.08, 0.12 }, { 0.72, 0.74, 0.77 }, { 0.02, 0.38, 0.16 }, { 0.92, 0.94, 0.95 }
+local FACES = { hall = { base = 999.8, dir = -1 }, yard = { base = 1033, dir = 1 } }
+
+-- Block letters on a face of the wall, the right way round from the side the face looks to.
+local function letters(box, face, text, mid, zc, width, height, d1, d2, color)
+  local boxes, dots = Letters.boxes(text)
+  local d = math.min(width / dots, height / 7)
+  local bottom = zc - 3.5 * d
+  for _, q in ipairs(boxes) do
+    local u1, u2 = (q[1] - dots / 2) * d, (q[1] + q[3] - dots / 2) * d
+    if FACES[face].dir > 0 then u1, u2 = -u2, -u1 end    -- from the yard, +Y is on the left
+    box(d1, d2, mid + u1, bottom + q[2] * d, mid + u2, bottom + (q[2] + q[4]) * d, color)
+  end
+end
+
+-- One face of the door. moving: a list that gets the parts of the leaf (nil: a door that stays shut).
+-- Returns the face's box function: box(d1, d2, y1, z1, y2, z2, color), d = cm in front of the wall.
+local function door_face(face, moving, sign, sign_width)
+  local f = FACES[face]
+  local a, b, top = DOOR.y - DOOR.half, DOOR.y + DOOR.half, DOOR.height
+  local function box(d1, d2, y1, z1, y2, z2, color)
+    local x1, x2 = f.base + f.dir * d1, f.base + f.dir * d2
+    return block(math.min(x1, x2), y1, z1, math.max(x1, x2), y2, z2, color, false)
+  end
+  -- frame with hazard stripes, the rail above it and a green sign on top
+  box(0, 8, a - 14, FLOOR, a, top + 14, FRAME)
+  box(0, 8, b, FLOOR, b + 14, top + 14, FRAME)
+  box(0, 8, a, top, b, top + 14, FRAME)
+  for z = FLOOR + 10, top - 22, 40 do
+    box(8, 8.6, a - 13, z, a - 1, z + 20, YELLOW)
+    box(8, 8.6, b + 1, z, b + 13, z + 20, YELLOW)
+  end
+  for y = a - 3, b - 17, 40 do box(8, 8.6, y, top + 2, y + 20, top + 12, YELLOW) end
+  box(9, 15, a - 14, top + 16, b + SLIDE + 14, top + 24, FRAME)
+  box(15, 16, b + SLIDE + 10, top + 8, b + SLIDE + 14, top + 24, FRAME)          -- end stop
+  if sign then
+    local w = sign_width or 2 * DOOR.half
+    box(0, 2, DOOR.y - w / 2, top + 30, DOOR.y + w / 2, top + 58, GREEN)
+    letters(box, face, sign, DOOR.y, top + 44, w - 14, 18, 2, 2.6, WHITE)
+  end
+  -- the leaf
+  local first = #S.actors + 1
+  box(9.5, 13.5, a - 4, FLOOR + 0.5, b + 4, top + 8, LEAF)
+  for z = 34, top - 12, 32 do box(13.5, 14.2, a - 2, z, b + 2, z + 3, RIB) end
+  box(13.5, 14.1, a - 2, FLOOR + 0.5, b + 2, 26, RIB)                            -- kick plate
+  box(13.5, 14.8, DOOR.y - 26, 146, DOOR.y + 26, 204, FRAME)                     -- window
+  box(14.8, 15.2, DOOR.y - 22, 150, DOOR.y + 22, 200, GLASS)
+  box(13.5, 17, a + 9, 88, a + 13, 92, HANDLE)
+  box(13.5, 17, a + 9, 128, a + 13, 132, HANDLE)
+  box(16, 18, a + 9, 88, a + 13, 132, HANDLE)
+  for _, y in ipairs({ a + 18, b - 22 }) do box(10.5, 14.5, y, top + 6, y + 4, top + 17, FRAME) end   -- hangers
+  if moving then
+    for i = first, #S.actors do
+      local p = S.actors[i]:K2_GetActorLocation()
+      moving[#moving + 1] = { a = S.actors[i], x = p.X, y = p.Y, z = p.Z }
+    end
+  end
+  return box
+end
+
+local function remove_door()
+  if not S.door then return end
+  S.views = nil
+  for _, a in ipairs(S.door.actors or {}) do if valid(a) then a:K2_DestroyActor() end end
+  S.door = nil
+end
+
+-- "open": the door and the doorway, in the Datacenter hall. "shut": only the yard's outer wall, without a gap.
+local function build_door(kind)
+  remove_door()
+  local yard = S.actors
+  S.actors = {}
+  local door = { kind = kind, moving = {}, open = 0 }
+  local ok, e = pcall(function()
+    if kind == "shut" then
+      block(1031, YARD.y1, 0, 1033, YARD.y2, 900, STEEL)
+      return
+    end
+    local a, b = DOOR.y - DOOR.half, DOOR.y + DOOR.half
+    block(1031, YARD.y1, 0, 1033, a, 900, STEEL)
+    block(1031, b, 0, 1033, YARD.y2, 900, STEEL)
+    block(1031, a, DOOR.height, 1033, b, 900, STEEL)
+    door_face("hall", door.moving, T.door_sign)
+    door_face("yard", door.moving, T.door_sign)
+    local hall_side, yard_side = made_by(paint_yard), made_by(paint_hall)
+    if cfg.live then build_live_view(hall_side, yard_side) end
+  end)
+  door.actors, S.actors, S.door = S.actors, yard, door
+  if not ok then error(e, 0) end
+end
+
+-- Slides the leaf: open while somebody (a player or staff) is near the door on either side.
+local function move_door(dt)
+  local d = S.door
+  if not d or d.kind ~= "open" then return end
+  local want = 0
+  for _, p in ipairs(S.pawns or {}) do
+    if valid(p) then
+      local q = p:K2_GetActorLocation()
+      if q.X > 720 and q.X < 1330 and math.abs(q.Y - DOOR.y) < DOOR.half + 160 then want = 1; break end
+    end
+  end
+  if d.open == want then return end
+  d.open = want > d.open and math.min(1, d.open + dt / 1.1) or math.max(0, d.open - dt / 1.1)
+  local s = d.open * d.open * (3 - 2 * d.open)
+  for _, m in ipairs(d.moving) do
+    if valid(m.a) then m.a:K2_SetActorLocation({ X = m.x, Y = m.y + SLIDE * s, Z = m.z }, false, {}, false) end
+  end
+end
+
 local function remove_yard()
+  remove_door()
   for _, a in ipairs(S.actors or {}) do if valid(a) then a:K2_DestroyActor() end end
   S.actors, S.built, S.views = nil, false, nil
 end
@@ -439,29 +560,11 @@ end
 -- A closed gate where the doorway will be, with a sign above it, so that everybody finds the place.
 
 local function build_offer(host)
-  local yellow, dark, steel = { 0.9, 0.55, 0.05 }, { 0.01, 0.01, 0.012 }, { 0.2, 0.22, 0.24 }
-  local a, b = DOOR.y - DOOR.half, DOOR.y + DOOR.half
-  local function plate(front, y1, z1, y2, z2, color)      -- between its front and the wall
-    shape("Cube", (front + 999) / 2, (y1 + y2) / 2, (z1 + z2) / 2, { 999 - front, y2 - y1, z2 - z1 }, color)
-  end
-  local function write(text, z, width, height, front, color)
-    local boxes, dots = Letters.boxes(text)
-    local d = math.min(width / dots, height / 7)
-    local left, bottom = DOOR.y - dots * d / 2, z - 3.5 * d
-    for _, q in ipairs(boxes) do
-      plate(front, left + q[1] * d, bottom + q[2] * d, left + (q[1] + q[3]) * d, bottom + (q[2] + q[4]) * d, color)
-    end
-  end
-  plate(996, a, FLOOR, b, DOOR.height, steel)
-  for z = 28, DOOR.height - 10, 28 do plate(995.4, a, z, b, z + 2, dark) end
-  plate(994, a - 12, FLOOR, a, DOOR.height, yellow)
-  plate(994, b, FLOOR, b + 12, DOOR.height, yellow)
-  plate(994, a - 12, DOOR.height, b + 12, 342, yellow)    -- low enough for the beams of the garage
-  write(T.sign, 311, 228, 26, 993.2, dark)
-  plate(994.6, DOOR.y - 102, 110, DOOR.y + 102, 238, dark)
-  -- The price of the host counts, and a guest doesn't know it.
-  write(host and T.price:format(money(price)) or T.guest_sign[1], 204, 184, 42, 993.8, yellow)
-  write(host and T.press:format(tostring(cfg.buy_key)) or T.guest_sign[2], 143, 184, 40, 993.8, yellow)
+  local box = door_face("hall", nil, T.sign, 2 * DOOR.half + 60)
+  -- the price on the closed leaf, under its window. The price of the host counts, and a guest doesn't know it.
+  box(14.5, 15.2, DOOR.y - 58, 84, DOOR.y + 58, 140, DARK)
+  letters(box, "hall", host and T.price:format(money(price)) or T.guest_sign[1], DOOR.y, 123, 104, 20, 15.2, 15.8, YELLOW)
+  letters(box, "hall", host and T.press:format(tostring(cfg.buy_key)) or T.guest_sign[2], DOOR.y, 99, 104, 16, 15.2, 15.8, YELLOW)
 end
 
 local function remove_offer()
@@ -518,6 +621,15 @@ local function parts_on(hall, on)
   for _, c in ipairs(hall.parts) do if valid(c) then c:SetCollisionEnabled(on and 3 or 0) end end
 end
 
+-- Every hall's wall back to how the game made it: no doorway.
+local function shut_walls()
+  for _, h in pairs(S.halls) do
+    if valid(h.wall) then h.wall:SetBoxExtent(h.size, true) end
+    parts_on(h, false)
+  end
+  S.open = nil
+end
+
 -- Three parts around the doorway take over from the wall. The game switches the wall of the hall in use on
 -- again at any time, so it stays on, but shrunk to a sliver inside one of the parts. That way it never blocks
 -- the doorway, and it still tells which hall is in use.
@@ -559,11 +671,7 @@ end
 
 local function close_all()
   remove_yard()
-  for _, h in pairs(S.halls) do
-    if valid(h.wall) then h.wall:SetBoxExtent(h.size, true) end
-    parts_on(h, false)
-  end
-  S.open = nil
+  shut_walls()
   allow_parts(false)
 end
 
@@ -573,7 +681,12 @@ local function open_all()
     S.built = true
     DCT.log("yard built, %d objects", #S.actors)
   end
-  open_wall()
+  local kind = S.dc and "open" or "shut"                  -- the door only fits the Datacenter hall
+  if not S.door or S.door.kind ~= kind then
+    build_door(kind)
+    DCT.log("door %s, %d objects", kind, #S.door.actors)
+  end
+  if S.dc then open_wall() elseif S.open then shut_walls() end
   local n = allow_parts(true)
   if n ~= S.count then S.count = n; DCT.log("%d of %d parts allowed outside", n, #PARTS) end
 end
@@ -599,7 +712,7 @@ local function sockets_tick(gs, pc, host)
       if not Sockets.dressed(a) then Sockets.dress(a) end
     end
   end
-  if not host or not pc or S.sockets_tried or not S.open then return end
+  if not host or not pc or S.sockets_tried or not S.built then return end
   S.sockets_tried = true
   local todo = {}
   for _, g in ipairs(groups) do if not has_mark(gs, g.mark) then todo[#todo + 1] = g end end
@@ -642,7 +755,7 @@ DCT.every(1000, function()                                -- also in the main me
 end)
 
 local function mains_tick(gs, pc, host)
-  if not host or not pc or S.mains_tried or not S.open or has_mark(gs, Mains.MARK) then return end
+  if not host or not pc or S.mains_tried or not S.built or has_mark(gs, Mains.MARK) then return end
   if Mains.prepare() < #Mains.LIST then return end       -- not ready yet: try again
   S.mains_tried = true
   local world = S.world                                   -- last_build stays: it may hold the wall's answer
@@ -675,10 +788,10 @@ local function looks_at_gate(pc)
     local pitch, yaw = math.rad(r.Pitch), math.rad(r.Yaw)
     local dx, dy, dz = math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch)
     if dx < 0.05 then return false end
-    local t = (996 - p.X) / dx                            -- where the view meets the gate
+    local t = (986 - p.X) / dx                            -- where the view meets the closed door
     if t < 0 or t > 450 then return false end
     local y, z = p.Y + dy * t, p.Z + dz * t
-    return math.abs(y - DOOR.y) < DOOR.half + 12 and z > 0 and z < 342
+    return math.abs(y - DOOR.y) < DOOR.half + 30 and z > 0 and z < DOOR.height + 60
   end)
   if ok then return hit end
   if not S.no_aim then S.no_aim = true; DCT.warn("view not readable, the gate counts from anywhere near it: %s", tostring(hit)) end
@@ -687,17 +800,18 @@ end
 
 local function near_door(pc)
   local pawn = pc.Pawn
-  if not valid(pawn) then return false end
+  if not S.dc or not valid(pawn) then return false end
   local p = pawn:K2_GetActorLocation()
   return p.X > 600 and p.X < 1000 and math.abs(p.Y - DOOR.y) < 300 and looks_at_gate(pc)
 end
 
-local function buy()
+-- At the door with the key, or with the button on the card in the Locations page.
+local function buy(from_card)
   local gs = current_game()
-  if not gs or S.world ~= ready_world or S.failed then return end
+  if not gs or S.world ~= ready_world or S.failed or not S.dc then return end
   local pc = current_player(gs)
   if not pc then return end
-  if not is_host(gs) or owned(gs) or not near_door(pc) then return end
+  if not is_host(gs) or owned(gs) or not (from_card or near_door(pc)) then return end
   if not gs:CanAfford(price) then return end
   if os.clock() > S.confirm_until then S.confirm_until = os.clock() + 6; return end
   S.confirm_until = 0
@@ -716,7 +830,21 @@ local function buy()
   end
 end
 
-DCT.key(cfg.buy_key, buy)
+DCT.key(cfg.buy_key, function() buy(false) end)
+DCT.key("LEFT_MOUSE_BUTTON", function() if Card.button_hovered() then buy(true) end end)
+
+local function card_state(gs, host, mine)
+  local t = { title = T.card_title, meta = T.card_meta, enabled = false }
+  if mine then
+    t.meta, t.button = S.dc and T.card_yours or T.card_moved, T.card_owned
+  elseif not S.dc then t.button = T.card_needs
+  elseif not host then t.button = T.card_host
+  else
+    t.button = (os.clock() < S.confirm_until and T.card_confirm or T.card_buy):format(money(price))
+    t.enabled = gs:CanAfford(price)
+  end
+  return t
+end
 
 -- Main loop -----------------------------------------------------------------------------
 
@@ -735,7 +863,15 @@ local function tick()
     S.host = is_host(gs)
     DCT.log("playing as %s", S.host and "host" or "guest")
   end
+  local wall, loc = east_wall()                          -- the company can move to another hall at any time
+  if wall then
+    local dc = loc:GetFName():ToString():find("Datacenter") ~= nil
+    if dc ~= S.dc then S.dc = dc; DCT.log("hall: %s", loc:GetFName():ToString()) end
+  end
+  S.pawns = DCT.find_all("Pawn")
   local mine, host = owned(gs), S.host
+  local ok_card, e_card = pcall(Card.update, card_state(gs, host, mine))
+  if not ok_card and S.card_error ~= e_card then S.card_error = e_card; DCT.warn("card: %s", tostring(e_card)) end
   if mine then
     local ok, e = pcall(open_all)
     if not ok then S.failed = true; pcall(close_all); error(e, 0) end   -- once, not twice a second
@@ -745,7 +881,7 @@ local function tick()
     S.waited = S.waited + 1
     if S.count ~= 0 then allow_parts(false); S.count = 0 end
   end
-  show_offer(cfg.sign and not mine, host)
+  show_offer(cfg.sign and not mine and S.dc, host)
   local pc = current_player(gs)
   S.pc = pc
   if mine and cfg.sockets then
@@ -769,9 +905,16 @@ local function tick()
   Hint.show(pc, msg)
 end
 
--- The live view follows the player's eye every frame.
+-- The door moves and the live view follows the player's eye every frame.
+local last_frame = os.clock()
 DCT.every(1, function()
-  if not S.views or not S.built or S.world ~= ready_world then return end
+  local now = os.clock()
+  local dt = math.min(0.1, now - last_frame)
+  last_frame = now
+  if not S.built or S.world ~= ready_world then return end
+  local ok_door, e_door = pcall(move_door, dt)
+  if not ok_door and S.door_error ~= e_door then S.door_error = e_door; DCT.warn("door: %s", tostring(e_door)) end
+  if not S.views then return end
   local ok, e = pcall(function()
     local pc = S.pc
     if not valid(pc) then return end
