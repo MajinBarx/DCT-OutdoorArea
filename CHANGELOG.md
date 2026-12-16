@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1 – 2026-12-16
+
+- **The door stays free:** nothing can be built in front of the door or in the way of its leaf, on either side. The
+  game shows "Keep the door free". Things that already stand there stay.
+- **Outside only in the yard:** the parts that the yard allows outside the game's build zones can no longer be built
+  elsewhere outside the hall. The game shows "Only inside the Outdoor Area".
+- News such as the purchase, the wall connections and the second water main now appear in the game's notification
+  corner, also while a menu is open. The prompt at the door stays.
+- Uses the new helpers of DCT ModKit 0.8.0 (`DCT.on_can_place`, `DCT.toast`, `DCT.valid`, `DCT.language`,
+  `DCT.money`, `DCT.spend_money`). **Needs DCT ModKit 0.8.0 or newer.**
+
 ## 0.6.0 – 2026-12-16
 
 - **A new door.** The doorway left of the ops screen is gone. Instead, an industrial sliding door further left in the

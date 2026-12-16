@@ -40,11 +40,8 @@ end
 local BODY = { ArtMesh = true, StatusLed = true, StatusText = true, ScreenBezel = true, Screen = true, Box = true,
   Lid = true, StackCollar = true, AlarmLight = true, WorkEffect = true, HeatEffect = true }
 
-local function valid(o)
-  if o == nil then return false end
-  local ok, r = pcall(function() return o:IsValid() end)
-  return ok and r == true
-end
+-- Also false for an object that was destroyed: IsValid() still accepts those for up to a minute.
+local function valid(o) return o ~= nil and DCT.valid(o) == true end
 
 -- The groups that fit on the east wall of a hall whose wall ends at y = wall_end (the smaller halls are shorter).
 function Sockets.fitting(wall_end)

@@ -7,11 +7,8 @@ local PREFIX = "OutdoorArea_Card"
 local W = nil                 -- { page, root, title, meta, button, label, shown = {} }
 local count = 0
 
-local function valid(o)
-  if o == nil then return false end
-  local ok, r = pcall(function() return o:IsValid() end)
-  return ok and r == true
-end
+-- Also false for an object that was destroyed: IsValid() still accepts those for up to a minute.
+local function valid(o) return o ~= nil and DCT.valid(o) == true end
 
 local function new(class, outer)
   count = count + 1

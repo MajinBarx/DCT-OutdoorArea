@@ -17,6 +17,9 @@ Buy a fenced yard behind the east wall and build your power, cooling and water e
   Or at the closed door with the price on it: stand in front of it, look at it and press E twice. $45,000,000 by default,
   once per save: it is meant for the late game.
 - **The door** is an industrial sliding door. It opens by itself when somebody comes near, from the hall or from the yard.
+  Nothing can be built in front of it or in the way of its leaf, on either side ("Keep the door free").
+- **Parts that may stand outside** can only be built inside the yard, not elsewhere outside the hall ("Only inside the
+  Outdoor Area").
 - **What can be built outside:** generators, gas turbine, reactors, substation, transformers, switchgear, UPS, combiners,
   power distributors, junctions and repeaters, floor cable shelves and radiation shielding; chillers, cooling pumps,
   cooling towers, CDUs, buffer tanks, cryo plants, immersion tanks, coolant and water manifolds, drain collectors,
@@ -44,7 +47,7 @@ yard without stutter. **Not tested yet:** buying while a guest is in the session
 
 ## Install
 
-1. Install [DCT ModKit](https://github.com/ModworksDCT/DCTModKit#installation) 0.6.0 or newer (includes the UE4SS setup).
+1. Install [DCT ModKit](https://github.com/ModworksDCT/DCTModKit#installation) 0.8.0 or newer (includes the UE4SS setup).
 2. **Back up your saves** (`%LOCALAPPDATA%\AITycoon\Saved\SaveGames`).
 3. Extract the zip into `DataCenter Tycoon\DCTMods\`, so that `DCTMods\OutdoorArea\mod.json` exists.
 4. Restart the game.

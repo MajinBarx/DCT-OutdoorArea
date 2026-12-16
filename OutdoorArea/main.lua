@@ -16,7 +16,6 @@ local Card = require("card")
 local cfg = DCT.config({ price = 45000000, buy_key = "E", lights = true, scenery = true, sign = true, live = true, sockets = true, mains = true, lang = "auto" })
 
 local MARK = "Mod_OutdoorArea"     -- kept in the save's own list of XP marks
-local LOCATION = 7                 -- EDCTFinanceCategory::Location
 local FLOOR = 0.6                  -- floor height of the halls
 local WALL = { x = 1015, half = 15 }
 local DOOR = { y = -1360, half = 70, height = 230 }     -- in the east wall of the Datacenter hall, the only hall it has
@@ -51,7 +50,7 @@ local TEXT = {
          card_yours = "Yours. The door is in the east wall of the Datacenter hall. It opens when somebody comes near.",
          card_moved = "Yours. The door opens again once your company works in the Datacenter hall.",
          card_needs = "Needs the Datacenter hall", card_host = "Host only", card_buy = "Buy $%s", card_confirm = "Confirm $%s",
-         card_owned = "Owned" },
+         card_owned = "Owned", keep_free = "Keep the door free", only_yard = "Only inside the Outdoor Area" },
   de = { offer = "Außenbereich kaufen", sure = "Kauf bestätigen",
          poor = "Nicht genug Geld für den Außenbereich", done = "Der Außenbereich gehört dir. Die Tür ist in der Ostwand.",
          failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt.", sign = "AUSSENBEREICH", price = "%s $", press = "TASTE %s",
@@ -66,19 +65,21 @@ local TEXT = {
          card_yours = "Gehört dir. Die Tür ist in der Ostwand der Datacenter-Halle. Sie öffnet sich, wenn jemand davorsteht.",
          card_moved = "Gehört dir. Die Tür öffnet sich wieder, sobald deine Firma in der Datacenter-Halle arbeitet.",
          card_needs = "Braucht die Datacenter-Halle", card_host = "Nur der Host", card_buy = "Kaufen: %s $", card_confirm = "Bestätigen: %s $",
-         card_owned = "Gekauft" },
+         card_owned = "Gekauft", keep_free = "Die Tür freihalten", only_yard = "Nur im Außenbereich" },
 }
 local language = TEXT[cfg.lang] and cfg.lang
 if not language then                 -- "auto": like the game
-  language = "en"
-  local lib = DCT.object("/Script/Engine.Default__KismetInternationalizationLibrary")
-  local ok, s = pcall(function() return lib:GetCurrentLanguage():ToString():lower():sub(1, 2) end)
-  if ok and TEXT[s] then language = s end
+  local ok, s = pcall(DCT.language)
+  language = ok and TEXT[s] and s or "en"
 end
 local T = TEXT[language]
 local price = math.floor(math.max(0, tonumber(cfg.price) or 45000000))
 
-local function valid(o)
+-- Also false for an object that was destroyed: IsValid() still accepts those for up to a minute.
+local function valid(o) return o ~= nil and DCT.valid(o) == true end
+
+-- Cheap, for what runs every frame on our own actors.
+local function exists(o)
   if o == nil then return false end
   local ok, r = pcall(function() return o:IsValid() end)
   return ok and r == true
@@ -126,7 +127,7 @@ end
 -- Everything below belongs to one loaded world. Never touch it after another save was loaded.
 local S = { world = nil }
 local function reset(world)
-  S = { world = world, halls = {}, message_until = 0, confirm_until = 0, waited = 0 }
+  S = { world = world, halls = {}, confirm_until = 0, waited = 0 }
   Hint.reset()
   Card.reset()
 end
@@ -546,9 +547,48 @@ local function move_door(dt)
   d.open = want > d.open and math.min(1, d.open + dt / 1.1) or math.max(0, d.open - dt / 1.1)
   local s = d.open * d.open * (3 - 2 * d.open)
   for _, m in ipairs(d.moving) do
-    if valid(m.a) then m.a:K2_SetActorLocation({ X = m.x, Y = m.y + SLIDE * s, Z = m.z }, false, {}, false) end
+    if exists(m.a) then m.a:K2_SetActorLocation({ X = m.x, Y = m.y + SLIDE * s, Z = m.z }, false, {}, false) end
   end
 end
+
+-- Building -------------------------------------------------------------------------------
+-- The game asks before every placement. Nothing may block the door or the path of its leaf, on either side, and the
+-- parts that the yard allows outside the game's build zones may stand east of the hall only inside the yard.
+
+local IS_PART = {}
+for _, name in ipairs(PARTS) do IS_PART["DA_Build_" .. name] = true end
+local FREE = 150                                         -- cm kept free in front of the door, on both sides
+
+local function overlaps(x1, y1, x2, y2, a1, b1, a2, b2) return x1 < a2 and x2 > a1 and y1 < b2 and y2 > b1 end
+
+local function veto(request)
+  local door = S.dc and (S.built or S.offer)              -- the door, or the closed one with the price
+  if not door and not S.built then return nil end
+  local t = request.Transform.Translation
+  local x, y = t.X, t.Y
+  local def = request.Definition
+  local half = 30                                         -- without a footprint: about the smallest part
+  local name
+  if valid(def) then
+    pcall(function()
+      local e = def.FootprintExtent
+      half = math.max(half, math.abs(e.X), math.abs(e.Y))
+    end)
+    name = def:GetFName():ToString()
+  end
+  local a, b = DOOR.y - DOOR.half - 30, DOOR.y + DOOR.half + 30
+  local x1, y1, x2, y2 = x - half, y - half, x + half, y + half
+  if door and (overlaps(x1, y1, x2, y2, 1000 - FREE, a, 1000, b) or overlaps(x1, y1, x2, y2, 1030, a, 1030 + FREE, b)
+    or overlaps(x1, y1, x2, y2, 1000 - 25, a, 1000, b + SLIDE + 20) or overlaps(x1, y1, x2, y2, 1030, a, 1055, b + SLIDE + 20)) then
+    return T.keep_free
+  end
+  if name and IS_PART[name] and S.built and x > WALL.x + WALL.half
+    and not (x > YARD.x1 and x < YARD.x2 and y > YARD.y1 and y < YARD.y2) then
+    return T.only_yard
+  end
+end
+
+DCT.on_can_place(veto)
 
 local function remove_yard()
   remove_door()
@@ -691,7 +731,8 @@ local function open_all()
   if n ~= S.count then S.count = n; DCT.log("%d of %d parts allowed outside", n, #PARTS) end
 end
 
-local function say(s, seconds) S.message, S.message_until = { text = s }, os.clock() + seconds end
+-- News in the game's notification corner, on this PC. Also seen while a menu is open, e.g. after buying from the card.
+local function say(s, kind) DCT.toast(s, kind or "info") end
 
 -- Wall sockets --------------------------------------------------------------------------
 
@@ -737,11 +778,11 @@ local function sockets_tick(gs, pc, host)
     if #missing > 0 then
       local why = last_build and last_build.reason ~= "" and last_build.reason or "?"
       DCT.warn("wall connections missing: %s: %s", table.concat(missing, ", "), why)
-      say(T.sockets_failed:format(why), 10)
+      say(T.sockets_failed:format(why), "error")
     else
       local list = done[#done]
       if #done > 1 then list = table.concat(done, ", ", 1, #done - 1) .. T.also .. list end
-      say(T.sockets_done:format(list), 8)
+      say(T.sockets_done:format(list), "success")
     end
   end)
 end
@@ -766,18 +807,19 @@ local function mains_tick(gs, pc, host)
     for _, m in ipairs(Mains.LIST) do if Mains.placed(m) > 0 then n = n + 1 end end
     if n == #Mains.LIST then
       add_mark(gs, Mains.MARK)
-      if os.clock() < S.message_until then say(S.message.text .. " " .. T.mains_done, 10)   -- after the wall's news
-      else say(T.mains_done, 8) end
+      say(T.mains_done, "success")
       DCT.log("yard mains ready")
     else
       local why = last_build and last_build.reason ~= "" and last_build.reason or "?"
       DCT.warn("only %d of %d yard mains were placed: %s", n, #Mains.LIST, why)
-      say(T.sockets_failed:format(why), 10)
+      say(T.sockets_failed:format(why), "error")
     end
   end)
 end
 
 -- Buying ------------------------------------------------------------------------------
+
+local function can_afford() return (DCT.money() or 0) >= price end
 
 -- E is also the game's key for using things, and the ops screen is next to the gate. So, like the game's own
 -- prompts, the gate only counts while the player looks at it from close by.
@@ -812,21 +854,21 @@ local function buy(from_card)
   local pc = current_player(gs)
   if not pc then return end
   if not is_host(gs) or owned(gs) or not (from_card or near_door(pc)) then return end
-  if not gs:CanAfford(price) then return end
+  if not can_afford() then return end
   if os.clock() > S.confirm_until then S.confirm_until = os.clock() + 6; return end
   S.confirm_until = 0
   show_offer(false)
   -- Open first, then charge: nobody pays for a yard that could not be created.
   local ok, e = pcall(open_all)
-  if ok and S.open and (price == 0 or gs:TrySpendMoney(price, LOCATION)) then
+  if ok and S.open and (price == 0 or DCT.spend_money(price, "location")) then
     if not set_owned(gs) then DCT.warn("the purchase could not be stored in the save") end
-    say(T.done, 6)
+    say(T.done, "success")
     DCT.log("bought for %d", price)
   else
     S.failed = true
     pcall(close_all)
     DCT.warn("not opened: %s", tostring(e))
-    say(T.failed, 8)
+    say(T.failed, "error")
   end
 end
 
@@ -841,7 +883,7 @@ local function card_state(gs, host, mine)
   elseif not host then t.button = T.card_host
   else
     t.button = (os.clock() < S.confirm_until and T.card_confirm or T.card_buy):format(money(price))
-    t.enabled = gs:CanAfford(price)
+    t.enabled = can_afford()
   end
   return t
 end
@@ -875,7 +917,7 @@ local function tick()
   if mine then
     local ok, e = pcall(open_all)
     if not ok then S.failed = true; pcall(close_all); error(e, 0) end   -- once, not twice a second
-    if not host and S.waited > 4 then say(T.opened, 6) end              -- the host bought it just now
+    if not host and S.waited > 4 then say(T.opened, "success") end              -- the host bought it just now
     S.waited = 0
   else
     S.waited = S.waited + 1
@@ -895,11 +937,10 @@ local function tick()
   end
   if not pc then return end
   local msg
-  if os.clock() < S.message_until then msg = S.message
-  elseif not mine and near_door(pc) then
+  if not mine and near_door(pc) then
     local cost = T.price:format(money(price))
     if not host then msg = { text = T.guest }
-    elseif not gs:CanAfford(price) then msg = { text = T.poor, sub = cost }
+    elseif not can_afford() then msg = { text = T.poor, sub = cost }
     else msg = { key = tostring(cfg.buy_key), text = os.clock() < S.confirm_until and T.sure or T.offer, sub = cost } end
   end
   Hint.show(pc, msg)

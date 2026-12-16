@@ -20,11 +20,8 @@ local GRID_MODE = 1
 local KSL = "/Script/Engine.Default__KismetSystemLibrary"
 local PROGRESSION = "/Game/DCT/Data/DA_DCT_Progression.DA_DCT_Progression"
 
-local function valid(o)
-  if o == nil then return false end
-  local ok, r = pcall(function() return o:IsValid() end)
-  return ok and r == true
-end
+-- Also false for an object that was destroyed: IsValid() still accepts those for up to a minute.
+local function valid(o) return o ~= nil and DCT.valid(o) == true end
 
 -- Points the build definitions at the game's water main and sewer, and lets them stand outside the build zone.
 -- The ModKit may make the definitions anew (when the build catalog loads again), so this runs again and again.

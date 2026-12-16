@@ -1,11 +1,11 @@
 {
   "id": "OutdoorArea",
   "name": "Outdoor Area",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "author": "MajinBarx",
   "description": "Buy a fenced yard behind the east wall and build your generators, reactors and substations outside. In co-op, everybody needs the mod.",
   "descriptions": { "de": "Kaufe einen eingezäunten Hof hinter der Ostwand und baue Generatoren, Reaktoren und Umspannwerke draußen. Im Koop brauchen alle die Mod." },
-  "min_modkit": "0.6.0",
+  "min_modkit": "0.8.0",
   "multiplayer": "any",
   "settings": [
     { "key": "price", "type": "number", "default": 45000000, "min": 0, "max": 200000000, "step": 500000, "unit": "$",

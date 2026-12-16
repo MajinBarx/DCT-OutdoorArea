@@ -7,11 +7,8 @@ local NAVY, EDGE = { R = 0.0015, G = 0.005, B = 0.016, A = 0.96 }, { R = 0.012, 
 local WHITE, GREY, CLEAR = { R = 0.9, G = 0.94, B = 1, A = 1 }, { R = 0.3, G = 0.4, B = 0.55, A = 1 }, { R = 0, G = 0, B = 0, A = 0 }
 local COLLAPSED, NO_MOUSE = 1, 3
 
-local function valid(o)
-  if o == nil then return false end
-  local ok, r = pcall(function() return o:IsValid() end)
-  return ok and r == true
-end
+-- Also false for an object that was destroyed: IsValid() still accepts those for up to a minute.
+local function valid(o) return o ~= nil and DCT.valid(o) == true end
 
 local function new(class, outer)
   n = n + 1
