@@ -67,6 +67,7 @@ local TEXT = {
          water = "%d water", drain = "%d drain right of the sewer", also = " and ",
          mains_done = "A second water main and sewer stand at the back fence of the yard.",
          sockets_failed = "The wall connections could not be built: %s",
+         sockets_repaired = "Missing wall connections rebuilt: %s.",
          door_sign = "OUTDOOR", card_title = "Outdoor Area",
          card_meta = "A fenced yard behind the east wall of the Datacenter hall, for power, cooling and water equipment. " ..
            "With power, water and drain connections through the wall and a second water main and sewer.",
@@ -95,6 +96,7 @@ local TEXT = {
          water = "%d Wasser", drain = "%d Abwasser rechts vom Abfluss", also = " und ",
          mains_done = "Ein zweiter Water Main und Sewer stehen am hinteren Zaun im Hof.",
          sockets_failed = "Die Wandanschlüsse konnten nicht gebaut werden: %s",
+         sockets_repaired = "Fehlende Wandanschlüsse neu gebaut: %s.",
          door_sign = "AUSSEN", card_title = "Außenbereich",
          card_meta = "Ein eingezäunter Hof hinter der Ostwand der Datacenter-Halle, für Strom, Kühlung und Wasser. " ..
            "Mit Strom-, Wasser- und Abwasseranschlüssen durch die Wand und einem zweiten Water Main und Sewer.",
@@ -1274,6 +1276,45 @@ DCT.hook("/Script/BaquBuild.BaquBuilderComponent:ClientBuildResult", function(_,
   last_build = { ok = ok:get(), reason = r }
 end)
 
+-- Connections that were built once but are gone now (sold, or lost from a save: in a test on 2026-12-17 the game
+-- wrote a save while the water repeater's build definition was broken, and all water repeaters were missing after
+-- loading). Checked once per load, 10 s after the yard was built, so the save's own repeaters have surely started;
+-- then the missing ones are asked for again, at the game's normal price.
+local REPAIR_DELAY = 10000
+local function repair_sockets(gs, pc, groups)
+  local world = S.world
+  DCT.after(REPAIR_DELAY, function()
+    if S.world ~= world or not valid(pc) then return end
+    local todo = {}
+    for _, g in ipairs(groups) do
+      if has_mark(gs, g.mark) and Sockets.count(g) < g.count then todo[#todo + 1] = g end
+    end
+    if #todo == 0 then return end
+    last_build = nil
+    for _, g in ipairs(todo) do DCT.log("rebuilding %d missing %s connections", Sockets.place(pc, g), g.kind) end
+    DCT.after(1500, function()
+      if S.world ~= world then return end
+      local done, missing = {}, {}
+      for _, g in ipairs(todo) do
+        local n = 0
+        for _, a in pairs(Sockets.find(g)) do n = n + 1; Sockets.dress(a) end
+        if n == g.count then done[#done + 1] = T[g.kind]:format(n)
+        else missing[#missing + 1] = ("%d of %d %s"):format(n, g.count, g.kind) end
+      end
+      if #missing > 0 then
+        local why = last_build and last_build.reason ~= "" and last_build.reason or "?"
+        DCT.warn("wall connections still missing: %s: %s", table.concat(missing, ", "), why)
+        say(T.sockets_failed:format(why), "error")
+      else
+        local list = done[#done]
+        if #done > 1 then list = table.concat(done, ", ", 1, #done - 1) .. T.also .. list end
+        DCT.log("wall connections repaired: %s", list)
+        say(T.sockets_repaired:format(list), "success")
+      end
+    end)
+  end)
+end
+
 local function sockets_tick(gs, pc, host)
   local groups = Sockets.fitting(S.wall_end)
   for _, g in ipairs(groups) do
@@ -1285,7 +1326,7 @@ local function sockets_tick(gs, pc, host)
   S.sockets_tried = true
   local todo = {}
   for _, g in ipairs(groups) do if not has_mark(gs, g.mark) then todo[#todo + 1] = g end end
-  if #todo == 0 then return end
+  if #todo == 0 then return repair_sockets(gs, pc, groups) end
   local world = S.world
   last_build = nil
   for _, g in ipairs(todo) do DCT.log("asked the game to build %d %s connections", Sockets.place(pc, g), g.kind) end
@@ -1399,8 +1440,18 @@ local function office_sockets_tick(gs, host)
   for _, a in pairs(Sockets.find(g)) do
     if not Sockets.dressed(a) then Sockets.dress(a) end
   end
-  if not host or S.osockets_done or has_mark(gs, g.mark) then return end
+  if not host or S.osockets_done then return end
   S.osockets_done = true
+  if has_mark(gs, g.mark) then                           -- built once: put back what is gone, for free
+    local world = S.world
+    DCT.after(REPAIR_DELAY, function()
+      if S.world ~= world or not S.office or Sockets.count(g) >= g.count then return end
+      local ok, n = pcall(Sockets.register, S.world_obj, g, Office.FLOOR)
+      if ok then DCT.log("office power sockets repaired: %d", n); say(T.office_power, "success")
+      else DCT.warn("office power sockets: %s", tostring(n)) end
+    end)
+    return
+  end
   local n = Sockets.register(S.world_obj, g, Office.FLOOR)
   add_mark(gs, g.mark)
   DCT.log("office power sockets placed: %d", n)

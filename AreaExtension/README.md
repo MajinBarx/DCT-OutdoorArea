@@ -32,6 +32,8 @@ for your staff, a park and a car park, with a road and a city skyline around it 
   plug the cable from the yard into a socket on the yard side, and take the power from the same socket on the hall side.
 - **Water and drain** run through **six water and six drain connections** right of the sewer: water from the yard's
   water main or a CDU outside goes into the hall, drain lines from the hall go out to the yard's sewer.
+- **Missing connections come back:** if one of them is gone after loading (sold, or lost from a save), the host's game
+  builds it again about 10 seconds later, at the game's normal price. The office's sockets too, for free.
 - **A second water main and sewer** stand at the back fence of the yard; the ones in the hall stay. The game saves them
   with their lines like anything you build. Without the mod they are gone from a save, and so are their lines.
 

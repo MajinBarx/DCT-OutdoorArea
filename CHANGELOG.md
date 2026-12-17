@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 – 2026-12-17
+
+- **Missing wall connections are rebuilt.** If power, water or drain connections in the hall's east wall or power
+  sockets in the office's wall are gone from a save (sold, or lost because the save was written while something broke
+  their part), the host's game builds the missing ones again about 10 seconds after loading, and says so. The hall's
+  connections cost the game's normal price, the office's are free. Seen in a test save on 2026-12-17: all water
+  connections were gone after a ModKit test had broken the water repeater's build definition while the game saved.
+
 ## 0.7.0 – 2026-12-17
 
 - **New name: Area Extension** (formerly Outdoor Area). The mod folder is now `DCTMods\AreaExtension`, the mod id
