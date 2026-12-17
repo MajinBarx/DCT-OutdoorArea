@@ -66,6 +66,7 @@ local TEXT = {
          sockets_done = "New connections in the wall: %s.", power = "%d power right of the ops screen",
          water = "%d water", drain = "%d drain right of the sewer", also = " and ",
          mains_done = "A second water main and sewer stand at the back fence of the yard.",
+         mains_repaired = "The yard's second water main and sewer are back at the back fence.",
          sockets_failed = "The wall connections could not be built: %s",
          sockets_repaired = "Missing wall connections rebuilt: %s.",
          door_sign = "OUTDOOR", card_title = "Outdoor Area",
@@ -88,6 +89,7 @@ local TEXT = {
          office_needs = "Needs the Outdoor Area West", only_office = "Only in the hall or the office",
          office_done = "The office is yours. It stands west of the west yard, through the gate in its back fence.",
          hub_done = "The office has its own network hub, under the ops screen.",
+         hub_repaired = "The office's network hub is back under the ops screen.",
          office_power = "The office has 8 power sockets in its east wall, south of the door: in from outside, out inside.",
          old_mod = "Area Extension is the new name of Outdoor Area. Remove Outdoor Area in the launcher (or delete the folder DCTMods\\OutdoorArea) and restart the game." },
   de = { done = "Der Außenbereich gehört dir. Die Tür ist in der Ostwand.",
@@ -95,6 +97,7 @@ local TEXT = {
          sockets_done = "Neue Anschlüsse in der Wand: %s.", power = "%d Strom rechts vom Ops-Bildschirm",
          water = "%d Wasser", drain = "%d Abwasser rechts vom Abfluss", also = " und ",
          mains_done = "Ein zweiter Water Main und Sewer stehen am hinteren Zaun im Hof.",
+         mains_repaired = "Der zweite Water Main und Sewer stehen wieder am hinteren Zaun im Hof.",
          sockets_failed = "Die Wandanschlüsse konnten nicht gebaut werden: %s",
          sockets_repaired = "Fehlende Wandanschlüsse neu gebaut: %s.",
          door_sign = "AUSSEN", card_title = "Außenbereich",
@@ -117,6 +120,7 @@ local TEXT = {
          office_needs = "Braucht den Außenbereich West", only_office = "Nur in der Halle oder im Office",
          office_done = "Das Office gehört dir. Es steht westlich vom Westhof, durch das Tor im hinteren Zaun.",
          hub_done = "Das Office hat einen eigenen Network Hub, unter dem Ops-Bildschirm.",
+         hub_repaired = "Der Network Hub des Office steht wieder unter dem Ops-Bildschirm.",
          office_power = "Das Office hat 8 Stromanschlüsse in der Ostwand, südlich der Tür: außen rein, innen raus.",
          old_mod = "Area Extension ist der neue Name von Outdoor Area. Entferne Outdoor Area im Launcher (oder lösche den Ordner DCTMods\\OutdoorArea) und starte das Spiel neu." },
 }
@@ -1315,6 +1319,17 @@ local function repair_sockets(gs, pc, groups)
   end)
 end
 
+-- Connections from before 0.7.2 are the game's own repeaters: they become the mod's own, which can't be sold.
+local function adopt_sockets()
+  local manager
+  for _, a in ipairs(DCT.find_all("BaquBuildManager")) do if valid(a) then manager = a end end
+  if not manager then return end
+  local ok, n, failed = pcall(Sockets.adopt, manager)
+  if not ok then DCT.warn("wall connections not protected: %s", tostring(n)); return end
+  if n > 0 then DCT.log("%d wall connections can no longer be sold", n) end
+  if failed > 0 then DCT.warn("%d wall connections could not be protected", failed) end
+end
+
 local function sockets_tick(gs, pc, host)
   local groups = Sockets.fitting(S.wall_end)
   for _, g in ipairs(groups) do
@@ -1322,8 +1337,9 @@ local function sockets_tick(gs, pc, host)
       if not Sockets.dressed(a) then Sockets.dress(a) end
     end
   end
-  if not host or not pc or S.sockets_tried or not S.built then return end
+  if not host or not pc or S.sockets_tried or not S.built or not Sockets.ready() then return end
   S.sockets_tried = true
+  adopt_sockets()
   local todo = {}
   for _, g in ipairs(groups) do if not has_mark(gs, g.mark) then todo[#todo + 1] = g end end
   if #todo == 0 then return repair_sockets(gs, pc, groups) end
@@ -1362,7 +1378,13 @@ end
 -- network switch, a water or drain repeater; seen in game 2026-12-17 when a save loaded within a second of the
 -- start). The ModKit makes them in the main menu and says "tweaks_applied" right after, so they are pointed then,
 -- and once a second in case the ModKit makes them anew.
+local PROTECTED = Sockets.ids()
+for _, m in ipairs(Mains.LIST) do PROTECTED[#PROTECTED + 1] = m.id end
+PROTECTED[#PROTECTED + 1] = Mains.HUB.id
+
 local function prepare_defs()
+  local done, err = pcall(Mains.protect, PROTECTED)
+  if not done and S.protect_error ~= err then S.protect_error = err; DCT.warn("protection: %s", tostring(err)) end
   local ok, e = pcall(Mains.prepare, { Mains.HUB })
   if not ok and S.hub_error ~= e then S.hub_error = e; DCT.warn("office hub: %s", tostring(e)) end
   if not cfg.mains then return end
@@ -1373,10 +1395,34 @@ DCT.on("tweaks_applied", prepare_defs)
 DCT.every(1000, prepare_defs)
 
 local function mains_tick(gs, pc, host)
-  if not host or not pc or S.mains_tried or not S.built or has_mark(gs, Mains.MARK) then return end
+  if not host or not pc or S.mains_tried or not S.built then return end
   if Mains.prepare() < #Mains.LIST then return end       -- not ready yet: try again
   S.mains_tried = true
   local world = S.world                                   -- last_build stays: it may hold the wall's answer
+  if has_mark(gs, Mains.MARK) then                        -- placed once: put back what is gone (sold before 0.7.2)
+    DCT.after(REPAIR_DELAY, function()
+      if S.world ~= world or not valid(pc) then return end
+      local missing = false
+      for _, m in ipairs(Mains.LIST) do if Mains.placed(m) == 0 then missing = true end end
+      if not missing then return end
+      last_build = nil
+      DCT.log("rebuilding %d missing yard mains", Mains.place(pc))
+      DCT.after(1500, function()
+        if S.world ~= world then return end
+        local n = 0
+        for _, m in ipairs(Mains.LIST) do if Mains.placed(m) > 0 then n = n + 1 end end
+        if n == #Mains.LIST then
+          say(T.mains_repaired, "success")
+          DCT.log("yard mains repaired")
+        else
+          local why = last_build and last_build.reason ~= "" and last_build.reason or "?"
+          DCT.warn("yard mains still missing: %d of %d: %s", #Mains.LIST - n, #Mains.LIST, why)
+          say(T.sockets_failed:format(why), "error")
+        end
+      end)
+    end)
+    return
+  end
   DCT.log("asked the game to place %d yard mains", Mains.place(pc))
   DCT.after(1500, function()
     if S.world ~= world then return end
@@ -1424,11 +1470,19 @@ local function hub_tick(gs, pc, host)
   end
   if wrong > 0 then DCT.log("replaced %d network switch(es) in the office hub's place", wrong) end
   local marked = has_mark(gs, HUB_MARK)
+  local h = Office.HUB
   if good == 0 and (not marked or wrong > 0) then
-    local h = Office.HUB
     Mains.register(S.world_obj, Mains.HUB, h.x, h.y, h.z, 0)
     DCT.log("office network hub placed at %.1f, %.1f", h.x, h.y)
     if not marked then say(T.hub_done, "success") end
+  elseif good == 0 then                                   -- gone (sold before 0.7.2): put it back, for free
+    local world = S.world
+    DCT.after(REPAIR_DELAY, function()
+      if S.world ~= world or not S.office or #DCT.placed(Mains.HUB.id) > 0 then return end
+      local ok, e = pcall(Mains.register, S.world_obj, Mains.HUB, h.x, h.y, h.z, 0)
+      if ok then DCT.log("office network hub repaired"); say(T.hub_repaired, "success")
+      else DCT.warn("office network hub: %s", tostring(e)) end
+    end)
   end
   if not marked then add_mark(gs, HUB_MARK) end
 end
@@ -1440,7 +1494,7 @@ local function office_sockets_tick(gs, host)
   for _, a in pairs(Sockets.find(g)) do
     if not Sockets.dressed(a) then Sockets.dress(a) end
   end
-  if not host or S.osockets_done then return end
+  if not host or S.osockets_done or not Sockets.ready() then return end
   S.osockets_done = true
   if has_mark(gs, g.mark) then                           -- built once: put back what is gone, for free
     local world = S.world

@@ -26,6 +26,30 @@
       "price": 0,
       "refund": 0,
       "unlock_level": 99
+    },
+    {
+      "id": "WallPowerSocket",
+      "base": "PowerRepeater",
+      "name": "Wall power connection",
+      "description": "A power connection through a wall: in on one side, out on the other. Placed by the Area Extension mod; it can't be sold or moved.",
+      "refund": 0,
+      "unlock_level": 99
+    },
+    {
+      "id": "WallWaterSocket",
+      "base": "WaterRepeater",
+      "name": "Wall water connection",
+      "description": "A water connection through the east wall of the Datacenter hall. Placed by the Area Extension mod; it can't be sold or moved.",
+      "refund": 0,
+      "unlock_level": 99
+    },
+    {
+      "id": "WallDrainSocket",
+      "base": "DrainRepeater",
+      "name": "Wall drain connection",
+      "description": "A drain connection through the east wall of the Datacenter hall. Placed by the Area Extension mod; it can't be sold or moved.",
+      "refund": 0,
+      "unlock_level": 99
     }
   ]
 }

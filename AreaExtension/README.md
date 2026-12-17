@@ -32,8 +32,11 @@ for your staff, a park and a car park, with a road and a city skyline around it 
   plug the cable from the yard into a socket on the yard side, and take the power from the same socket on the hall side.
 - **Water and drain** run through **six water and six drain connections** right of the sewer: water from the yard's
   water main or a CDU outside goes into the hall, drain lines from the hall go out to the yard's sewer.
-- **Missing connections come back:** if one of them is gone after loading (sold, or lost from a save), the host's game
-  builds it again about 10 seconds later, at the game's normal price. The office's sockets too, for free.
+- **They can't be sold or moved**, not one by one and not with "Sell all"; neither can the water main, the sewer and
+  the office's network hub below.
+- **Missing connections come back:** if one of them is gone after loading (lost from a save, or sold with a version
+  before 0.7.2), the host's game builds it again about 10 seconds later, at the game's normal price. The office's
+  sockets, its network hub and the yard's second water main and sewer too, for free.
 - **A second water main and sewer** stand at the back fence of the yard; the ones in the hall stay. The game saves them
   with their lines like anything you build. Without the mod they are gone from a save, and so are their lines.
 
@@ -101,6 +104,10 @@ Change them in the ModRack Launcher, or create `DCTMods\AreaExtension\config.jso
 
 ## Status
 
+0.7.2 was tested in single player with game build 27393617 (17 December 2026): "Sell all" left all wall connections,
+the office's power sockets and hub and the yard's water main and sewer standing; connections from 0.7.1 were switched
+over with their cables and stayed so after saving and loading.
+
 0.7.0 was tested in single player with game build 27393617 (17 December 2026): the rebuilt shell with both doors, buying
 the west yard and the office from their cards, staff working in the office, its ops screen, network hub and power
 sockets with cables after saving and loading, the lorry gate with a delivery picked up by the BotHub, the park, road
@@ -126,8 +133,8 @@ Then you have to do repairs outside yourself.
 ## Good to know
 
 - **Before you remove the mod, move everything inside.** The purchases and what you built stay in your save, but without
-  the mod the doors are gone, the walls are closed, and the office's network hub and the yard's water main and sewer
-  are gone with their cables.
+  the mod the doors are gone, the walls are closed, and the wall connections, the office's power sockets and network
+  hub and the yard's water main and sewer are gone with their cables.
 - Sky, lawn, road and skyline are only scenery. You can't leave the grounds.
 - The mod changes no game files and no game code.
 - The idea and the projection of the live view, the way of adding the cards to the Locations page and the way of

@@ -1,11 +1,13 @@
 -- Connections through the east wall: 8 power sockets right of the ops screen, and 6 water and 6 drain connections
 -- right of the hall's sewer.
 --
--- Each connection is one of the game's own repeaters ("In at the back, out at the front"), placed with the game's own
--- build call in the yard against the wall. The mod hides its box and moves its two sockets onto the two faces of the
+-- Each connection is a repeater of the game ("In at the back, out at the front"), placed with the game's own build call
+-- in the yard against the wall. Since 0.7.2 it is built as one of the mod's own buildables (buildables/mains.json),
+-- a copy of the game's repeater that can't be sold or moved; older ones are switched over to it (Sockets.adopt). The mod hides its box and moves its two sockets onto the two faces of the
 -- wall. The game saves the repeaters like anything else that was built; the moved sockets are not saved, so they are
 -- moved again whenever a repeater starts (also while a save loads).
 local Sockets = {}
+local Mains = require("mains")
 
 Sockets.X = 1062.5           -- the repeaters, on the 25 cm grid outside the hall (measured in game, 2026-12-16)
 Sockets.STEP = 25
@@ -14,7 +16,6 @@ Sockets.HALL = 997           -- x of the sockets on the hall side, 3 cm in front
 Sockets.YARD = 1036          -- x of the sockets on the yard side, 3 cm in front of the yard's outer wall
 Sockets.INSIDE = 1015        -- x of the middle of the east wall
 local GRID_MODE = 1          -- EBaquPlacementMode::Grid
-local DATA = "/Game/DCT/Data/DA_Build_%s.DA_Build_%s"
 
 -- The kinds of connections. `hall` and `yard` name the components that go to that face of the wall.
 -- Everything comes from the yard: power, water from the yard's water main or a CDU there, and the drain lines of the
@@ -22,24 +23,23 @@ local DATA = "/Game/DCT/Data/DA_Build_%s.DA_Build_%s"
 -- is the sewer (read from the game, 2026-12-16: a drain repeater's input mark sits on its output socket, it pumps the
 -- other way). So all inputs face the yard. Until 2026-12-16 water and drain faced the hall's main and sewer.
 Sockets.GROUPS = {
-  { kind = "power", part = "PowerRepeater", class = "DCTPowerRepeater", y1 = 12.5, count = 8,   -- right of the ops screen
+  { kind = "power", part = "PowerRepeater", id = "WallPowerSocket", class = "DCTPowerRepeater", y1 = 12.5, count = 8,   -- right of the ops screen
     mark = "Mod_OutdoorArea_Sockets", hall = { "CablePort", "OutputMark" }, yard = { "InputPort", "InputMark" } },
-  { kind = "water", part = "WaterRepeater", class = "DCTWaterRepeater", y1 = 612.5, count = 6,  -- right of the sewer
+  { kind = "water", part = "WaterRepeater", id = "WallWaterSocket", class = "DCTWaterRepeater", y1 = 612.5, count = 6,  -- right of the sewer
     mark = "Mod_OutdoorArea_Water", hall = { "CablePort", "OutputMark" }, yard = { "InputPort", "InputMark" } },
-  { kind = "drain", part = "DrainRepeater", class = "DCTDrainRepeater", y1 = 787.5, count = 6,
+  { kind = "drain", part = "DrainRepeater", id = "WallDrainSocket", class = "DCTDrainRepeater", y1 = 787.5, count = 6,
     mark = "Mod_OutdoorArea_Drain", hall = { "CablePort", "InputMark" }, yard = { "InputPort", "OutputMark" } },
 }
 -- 8 power sockets through the office's east wall, south of its door: inputs outside, outputs in the office. The game
 -- does not build there (see mains.lua), so they are spawned and registered with the build manager, for free. Not one of
 -- the hall's groups (Sockets.fitting leaves it out).
-Sockets.OFFICE = { kind = "power", part = "PowerRepeater", class = "DCTPowerRepeater", y1 = -837.5, count = 8,
+Sockets.OFFICE = { kind = "power", part = "PowerRepeater", id = "WallPowerSocket", class = "DCTPowerRepeater", y1 = -837.5, count = 8,
   mark = "Mod_OutdoorArea_OfficeSockets", hall = { "CablePort", "OutputMark" }, yard = { "InputPort", "InputMark" },
   x = -4540, hall_x = -4553, yard_x = -4527, inside = -4540, office = true }
 Sockets.GROUPS[#Sockets.GROUPS + 1] = Sockets.OFFICE
 -- Each group has its wall: x of the repeaters, x of the sockets on the inner (hall_x) and outer (yard_x) face, and the
 -- middle of the wall (inside). The hall's groups share the east wall.
 for _, g in ipairs(Sockets.GROUPS) do
-  g.def = DATA:format(g.part, g.part)
   g.y2 = g.y1 + (g.count - 1) * Sockets.STEP
   g.x, g.hall_x, g.yard_x, g.inside = g.x or Sockets.X, g.hall_x or Sockets.HALL, g.yard_x or Sockets.YARD,
     g.inside or Sockets.INSIDE
@@ -131,25 +131,33 @@ function Sockets.count(g)
   return n
 end
 
--- The game only builds within 8 m of the player (BaquBuildSettings.MaxBuildDistance, read on every request). The
--- connections have fixed places, so the limit is lifted while the requests are sent and then put back.
-local function with_reach(fn)
-  local s = StaticFindObject("/Script/BaquBuild.Default__BaquBuildSettings")
-  local was = valid(s) and s.MaxBuildDistance
-  if was then s.MaxBuildDistance = 1000000 end
-  local ok, e = pcall(fn)
-  if was then s.MaxBuildDistance = was end
-  if not ok then error(e, 0) end
+-- The mod's own buildables of the connections (each id once).
+function Sockets.ids()
+  local ids, seen = {}, {}
+  for _, g in ipairs(Sockets.GROUPS) do
+    if not seen[g.id] then seen[g.id] = true; ids[#ids + 1] = g.id end
+  end
+  return ids
+end
+
+-- The definition the connections of a group are built as, or nil while the ModKit has not made it yet.
+function Sockets.def(g)
+  return DCT.buildable and DCT.buildable(g.id) or nil
+end
+
+function Sockets.ready()
+  for _, g in ipairs(Sockets.GROUPS) do if not Sockets.def(g) then return false end end
+  return true
 end
 
 -- Host only: asks the game to build the repeaters of a group that are missing, like the player would in grid mode.
 -- They cost the game's normal price. Returns how many were asked for.
 function Sockets.place(pc, g)
-  local def = DCT.object(g.def)
-  if not def then error("the " .. g.part .. " is not loaded", 0) end
+  local def = Sockets.def(g)
+  if not def then error(g.id .. " is not ready", 0) end
   local builder = pc:GetBuilder()
   local have, sent = Sockets.find(g), 0
-  with_reach(function()
+  Mains.unlocked(def, function()
     for i = 1, g.count do
       if not have[i] then
         builder:ServerRequestPlace(def, { Rotation = { X = 0, Y = 0, Z = 0, W = 1 },
@@ -165,8 +173,8 @@ end
 -- Host only: spawns the missing repeaters of a group at their places on a floor at z and registers them with the build
 -- manager as built, for free, so the game saves them with their cables. Returns how many.
 function Sockets.register(world, g, z)
-  local def = DCT.object(g.def)
-  if not def then error("the " .. g.part .. " is not loaded", 0) end
+  local def = Sockets.def(g)
+  if not def then error(g.id .. " is not ready", 0) end
   local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
   local cls = ksl:Conv_SoftClassReferenceToClass(def.ActorClass)
   if not valid(cls) then error("no class for the " .. g.part, 0) end
@@ -185,6 +193,31 @@ function Sockets.register(world, g, z)
     end
   end
   return n
+end
+
+-- Host only: connections from before 0.7.2 were built as the game's own repeaters, which can be sold. The build manager
+-- keeps a definition with each built thing; for ours it is switched to the mod's own buildable, so the game saves them
+-- as that from now on, with their cables. Returns how many were switched and how many would not take it.
+function Sockets.adopt(manager)
+  local mine, switched, failed = {}, 0, 0
+  for _, g in ipairs(Sockets.GROUPS) do
+    local def = Sockets.def(g)
+    if def then mine[g] = def end
+  end
+  manager.Placed:ForEach(function(_, e)
+    local entry = e:get()
+    local actor = entry.Actor
+    if not valid(actor) then return end
+    local g = Sockets.index(actor)
+    local def = g and mine[g]
+    if not def then return end
+    local now = entry.Definition
+    if valid(now) and now:GetFullName() == def:GetFullName() then return end
+    entry.Definition = def
+    local back = entry.Definition
+    if valid(back) and back:GetFullName() == def:GetFullName() then switched = switched + 1 else failed = failed + 1 end
+  end)
+  return switched, failed
 end
 
 return Sockets

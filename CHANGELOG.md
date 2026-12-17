@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.2 – 2026-12-17
+
+- **What the mod places can no longer be sold.** "Sell all" sold the wall connections, the office's power sockets,
+  the yard's second water main and sewer and the office's network hub, like anything else that was built. Now they
+  can't be sold or moved, neither one by one nor with "Sell all". Wall connections are built as the mod's own copies
+  of the game's repeaters ("Wall power/water/drain connection"); those from older versions are switched over after
+  loading, with their cables. Your own repeaters stay as they are.
+- **The yard's water main and sewer and the office's network hub come back** if they are gone from a save (sold with
+  an older version), about 10 seconds after loading, for free.
+
 ## 0.7.1 – 2026-12-17
 
 - **Missing wall connections are rebuilt.** If power, water or drain connections in the hall's east wall or power

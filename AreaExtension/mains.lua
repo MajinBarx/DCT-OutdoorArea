@@ -72,25 +72,48 @@ local function unlock_row(def)
   return ok and row or nil
 end
 
--- Host only: asks the game to place m at x, y, turned by yaw (0 or 180), for free and from any distance.
-function Mains.request(pc, m, x, y, yaw)
-  local def = DCT.buildable(m.id)
-  if not def then error(m.id .. " is not ready", 0) end
-  local builder = pc:GetBuilder()
+-- Runs fn while the game lets the host build def from any distance and at any level. The game only builds within 8 m
+-- of the player (BaquBuildSettings.MaxBuildDistance, read on every request), and the mod's own buildables are unlocked
+-- at level 99 so that nobody builds them from the menu.
+function Mains.unlocked(def, fn)
   local s = StaticFindObject("/Script/BaquBuild.Default__BaquBuildSettings")
   local was = valid(s) and s.MaxBuildDistance
   if was then s.MaxBuildDistance = 1000000 end
   local row = unlock_row(def)
   local level = row and row.Level
   if level then row.Level = 1 end
+  local ok, e = pcall(fn)
+  if level then row.Level = level end
+  if was then s.MaxBuildDistance = was end
+  if not ok then error(e, 0) end
+end
+
+-- Host only: asks the game to place m at x, y, turned by yaw (0 or 180), for free and from any distance.
+function Mains.request(pc, m, x, y, yaw)
+  local def = DCT.buildable(m.id)
+  if not def then error(m.id .. " is not ready", 0) end
+  local builder = pc:GetBuilder()
   local rot = yaw == 180 and { X = 0, Y = 0, Z = 1, W = 0 } or { X = 0, Y = 0, Z = 0, W = 1 }
-  local sent, e = pcall(function()
+  Mains.unlocked(def, function()
     builder:ServerRequestPlace(def, { Rotation = rot, Translation = { X = x, Y = y, Z = 0.6 }, Scale3D = { X = 1, Y = 1, Z = 1 } },
       GRID_MODE, nil, nil, 0)
   end)
-  if level then row.Level = level end
-  if was then s.MaxBuildDistance = was end
-  if not sent then error(e, 0) end
+end
+
+-- What the mod places can't be sold (also not by "Sell all", which leaves what isn't removable) and can't be moved:
+-- the wall connections, the yard's water main and sewer, the office's hub. Returns how many definitions are ready.
+function Mains.protect(ids)
+  local n = 0
+  for _, id in ipairs(ids) do
+    local def = DCT.buildable and DCT.buildable(id)
+    if def then
+      if def.bRemovable ~= false then def.bRemovable = false end
+      if def.bMovable ~= false then def.bMovable = false end
+      if DCT.get(def, "Placement.bIgnoreZones") ~= true then DCT.set(def, "Placement.bIgnoreZones", true) end
+      n = n + 1
+    end
+  end
+  return n
 end
 
 -- Host only: spawns m at x, y, z, turned by yaw, and registers it with the build manager as a built m, for free. The
