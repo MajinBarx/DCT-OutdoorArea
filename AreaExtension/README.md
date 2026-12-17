@@ -1,39 +1,63 @@
-# Outdoor Area
+# Area Extension
 
-Buy a fenced yard behind the east wall and build your power, cooling and water equipment outside.
+Formerly **Outdoor Area**. In the game, the yard behind the east wall is still called the Outdoor Area.
 
-> [!WARNING]
-> **Playing in a smaller hall? Read this before updating to 0.6.0.** From 0.6.0 on, the door to the yard only exists
-> in the Datacenter Hall; in the Garage, the Old Warehouse and the Logistics Hall the wall stays closed. A yard bought
-> there keeps everything you built in it and the connections in the wall, and power and water should keep flowing. But
-> you can't walk into the yard: nothing outside can be repaired, refuelled, rebuilt or removed until your company works
-> in the Datacenter Hall. Either stay on [0.5.1](https://github.com/ModworksDCT/DCT-OutdoorArea/releases/tag/OutdoorArea-v0.5.1)
-> until then, or take what needs care back inside before updating. Back up your saves first. Cables that ran through
-> the old doorway should keep working, but this was not tested.
+> [!IMPORTANT]
+> **Outdoor Area is now called Area Extension.** The mod folder is now `DCTMods\AreaExtension`. When updating from
+> Outdoor Area 0.6.1 or older: extract the new zip, then **delete the old folder `DCTMods\OutdoorArea`** (while it is
+> there, Area Extension builds nothing and tells you). Your saves go on as before, and your settings are taken over
+> from the old folder on the first start.
 
-- **Only in the Datacenter Hall.** The door is in its east wall, left of the ops screen. In the smaller halls there is
-  no door and the yard can't be bought.
-- **Buying:** in the company menu, page Locations, the card "Outdoor Area" below the milestones: click its button twice.
-  Or at the closed door with the price on it: stand in front of it, look at it and press E twice. $45,000,000 by default,
-  once per save: it is meant for the late game.
-- **The door** is an industrial sliding door. It opens by itself when somebody comes near, from the hall or from the yard.
-  Nothing can be built in front of it or in the way of its leaf, on either side ("Keep the door free").
-- **Parts that may stand outside** can only be built inside the yard, not elsewhere outside the hall ("Only inside the
-  Outdoor Area").
+Extend the Datacenter Hall into a campus: two fenced yards for your power, cooling and water equipment, an office
+for your staff, a park and a car park, with a road and a city skyline around it all.
+
+- **Only in the Datacenter Hall.** In the smaller halls there is no door, and nothing can be bought.
+- **Buying:** in the company menu, page Locations, below the milestones: one card each for the **Outdoor Area**
+  ($45,000,000), the **Outdoor Area West** ($30,000,000, after the Outdoor Area) and the **Office** ($20,000,000,
+  after the west yard). Click the button twice. Once per save; it is meant for the late game. Only the host buys.
+- **The hall's shell, rebuilt.** The game's hall is one model that can't be cut. With "Real doorway" on (default),
+  the mod hides it and builds a copy of its walls, roof and ceiling from blocks, with real openings for the doors.
+  Off: a painted doorway with a live view of the other side, as in 0.6.
+
+### Outdoor Area (east)
+
+- **The door** is an industrial sliding door in the east wall, left of the ops screen. It opens by itself when somebody
+  comes near, from either side. Nothing can be built in front of it or in the way of its leaf ("Keep the door free").
 - **What can be built outside:** generators, gas turbine, reactors, substation, transformers, switchgear, UPS, combiners,
   power distributors, junctions and repeaters, floor cable shelves and radiation shielding; chillers, cooling pumps,
   cooling towers, CDUs, buffer tanks, cryo plants, immersion tanks, coolant and water manifolds, drain collectors,
-  water treatment, filters and reverse osmosis, pipe junctions and repeaters, floor pipe shelves. Nothing else.
+  water treatment, filters and reverse osmosis, pipe junctions and repeaters, floor pipe shelves. Nothing else, and only
+  inside the yards ("Only inside the Outdoor Area").
 - **Cables** run through the door, or through the **eight power sockets** in the wall right of the ops screen:
   plug the cable from the yard into a socket on the yard side, and take the power from the same socket on the hall side.
 - **Water and drain** run through **six water and six drain connections** right of the sewer: water from the yard's
-  water main or a CDU outside goes into the hall, drain lines from the hall go out to the yard's sewer. In the two
-  smaller halls the east wall is too short for them; there only the power sockets are built.
+  water main or a CDU outside goes into the hall, drain lines from the hall go out to the yard's sewer.
 - **A second water main and sewer** stand at the back fence of the yard; the ones in the hall stay. The game saves them
   with their lines like anything you build. Without the mod they are gone from a save, and so are their lines.
-- **Live view:** up close, the open door shows the real other side.
-- All four halls share this wall, so the yard stays in place when you move to another hall. If you bought it with an
-  older version in a smaller hall, you keep it and its connections; the door appears once you work in the Datacenter Hall.
+
+### Outdoor Area West
+
+- A second yard behind the west wall, through a **steel double door** that swings open when somebody comes near. The
+  same parts can be built in it.
+- **Lorry gate and loading zone:** a sliding gate in its north fence. While the yard is yours, the game's freight dock
+  stands in front of the gate: lorries come in from the north, the gate opens for them and the BotHub picks up the
+  crates. Without the west yard, the dock is back at its place by the west wall.
+- A road runs north from the gate into the city. It is scenery: you can't drive or walk out.
+
+### Office
+
+- A walkable building on the lawn west of the west yard, along a walkway from a gate in the yard's back fence, with an
+  automatic door, windows and lights.
+- **Your staff work there.** Build workstations, desks, chairs, sofas, plants, whiteboards, partitions, a coffee corner
+  or a vending machine in it. Outside the hall, these can only be built in the office ("Only in the hall or the office").
+- **An ops screen** with the live Agent Ops view, a copy of the one in the hall, and **its own network hub** under it.
+  Run a network cable from the hall's hub through the west yard to it.
+- **Eight power sockets** in its east wall, south of the door: plug in from outside, take the power inside.
+- **The grounds:** a fenced lawn with a park (pond, trees, benches, flowers, paths, lamps) and a car park with cars.
+
+### Around it all
+
+- Sky, clouds, a lawn and a city skyline all around the campus. Only scenery: you can't leave the grounds.
 
 ## Co-op
 
@@ -41,34 +65,44 @@ New in 0.4.0. Tested with two players in a save that already had the yard: the g
 yard without stutter. **Not tested yet:** buying while a guest is in the session, and building or cabling outside as a guest.
 
 - **Everybody needs the mod in the same version.** A guest without it sees the things in the yard, but the wall stays closed.
-- The host buys the yard and the company pays. The door then works for all players, also for those who join later.
-- Everybody can build outside.
-- The price comes from the host's settings. Lights, scenery and sign are up to each player.
+- The host buys and the company pays. The doors then work for all players, also for those who join later.
+- Everybody can build outside. The freight dock is moved by the host.
+- The prices come from the host's settings. Lights and scenery are up to each player.
+- **Not tested in co-op yet:** the west yard, the lorry gate, the office and the rebuilt shell.
 
 ## Install
 
 1. Install [DCT ModKit](https://github.com/ModworksDCT/DCTModKit#installation) 0.8.0 or newer (includes the UE4SS setup).
 2. **Back up your saves** (`%LOCALAPPDATA%\AITycoon\Saved\SaveGames`).
-3. Extract the zip into `DataCenter Tycoon\DCTMods\`, so that `DCTMods\OutdoorArea\mod.json` exists.
+3. Extract the zip into `DataCenter Tycoon\DCTMods\`, so that `DCTMods\AreaExtension\mod.json` exists. Updating
+   from Outdoor Area: delete the old folder `DCTMods\OutdoorArea` afterwards.
 4. Restart the game.
 
 ## Settings
 
-Change them in the ModRack Launcher, or create `DCTMods\OutdoorArea\config.json`. Restart the game afterwards.
+Change them in the ModRack Launcher, or create `DCTMods\AreaExtension\config.json`. Restart the game afterwards.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `price` | `45000000` | Price of the yard |
-| `buy_key` | `"E"` | Key to buy it. It only counts while you look at the gate |
-| `lights` | `true` | Floodlights in the yard |
-| `scenery` | `true` | Sky, clouds and grass around the yard. Without it, the sky is black |
-| `live` | `true` | Live view through the open door. Costs some frame rate, only while you are near the door and face it |
+| `price` | `45000000` | Price of the Outdoor Area |
+| `price_west` | `30000000` | Price of the Outdoor Area West |
+| `price_office` | `20000000` | Price of the office |
+| `lights` | `true` | Floodlights in the yards |
+| `scenery` | `true` | Sky, clouds, lawn, road and skyline. Without it, the sky is black |
+| `hole` | `true` | Real doorways: the Datacenter Hall's shell is rebuilt from blocks. Needed for the west yard and the office |
+| `live` | `true` | Live view in the painted doorway (only when `hole` is off). Costs some frame rate, only near the door |
 | `sockets` | `true` | Connections through the wall: 8 power ($1,200), 6 water ($1,500) and 6 drain ($1,800). Built once after the purchase |
 | `mains` | `true` | Second water main and sewer at the back fence of the yard. Placed once after the purchase, free |
-| `sign` | `true` | The closed door with its sign and price before you buy the yard |
-| `lang` | `"auto"` | Language of the hints: `"auto"` (like the game), `"en"` or `"de"` |
+| `lang` | `"auto"` | Language of the messages: `"auto"` (like the game), `"en"` or `"de"` |
+
+`buy_key` and `sign` from older versions are no longer used: buying is only on the Locations page.
 
 ## Status
+
+0.7.0 was tested in single player with game build 27393617 (17 December 2026): the rebuilt shell with both doors, buying
+the west yard and the office from their cards, staff working in the office, its ops screen, network hub and power
+sockets with cables after saving and loading, the lorry gate with a delivery picked up by the BotHub, the park, road
+and skyline, and the rename from Outdoor Area. Co-op is untested for all of these.
 
 0.6.0 was tested in single player with game build 27393617 (16 December 2026): the door in the Datacenter Hall opens and
 closes, and the card shows on the Locations page. Buying from the card was tested offline only. Co-op is untested for it.
@@ -89,10 +123,10 @@ Then you have to do repairs outside yourself.
 
 ## Good to know
 
-- **Before you remove the mod, move everything inside.** The purchase and what you built stay in your save, but without
-  the mod the door is gone and the wall is closed.
-- Sky and grass are only scenery. You can't leave the yard.
-- From far away, the view behind the open door is painted, because the hall is one 3D model that can't be cut. Just walk through it.
+- **Before you remove the mod, move everything inside.** The purchases and what you built stay in your save, but without
+  the mod the doors are gone, the walls are closed, and the office's network hub and the yard's water main and sewer
+  are gone with their cables.
+- Sky, lawn, road and skyline are only scenery. You can't leave the grounds.
 - The mod changes no game files and no game code.
-- The idea and the projection of the live view and the way of adding the card to the Locations page come from
-  "The Office" by p0st21 (MIT License, see `LICENSE-TheOffice.txt`).
+- The idea and the projection of the live view, the way of adding the cards to the Locations page and the way of
+  making room for staff in the office come from "The Office" by p0st21 (MIT License, see `LICENSE-TheOffice.txt`).

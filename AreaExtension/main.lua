@@ -1,4 +1,6 @@
--- Outdoor Area: a yard behind the east wall, for power equipment.
+-- Area Extension (until 0.6.1 "Outdoor Area", folder DCTMods\OutdoorArea): yards behind the east and west walls,
+-- an office and its grounds. The yard behind the east wall is still called the Outdoor Area in the game. Saves keep
+-- their marks ("Mod_OutdoorArea..."), so a save goes on with the renamed mod.
 --
 -- Measured 2026-12-13: all four halls share the inner face of the east wall (x = 1000, 30 cm thick), and
 -- the level's own ground reaches to x = 3000. So the yard stays in place when the company moves.
@@ -17,6 +19,20 @@ local West = require("west")
 local Office = require("office")
 local Park = require("park")
 local Skyline = require("skyline")
+-- The settings of the old folder DCTMods\OutdoorArea come along once, while this folder has none yet.
+local OLD_ID = "OutdoorArea"
+pcall(function()
+  local src = debug.getinfo(1, "S").source
+  local dir = type(src) == "string" and src:sub(1, 1) == "@" and src:sub(2):gsub("\\", "/"):match("^(.*)/[^/]+$")
+  if not dir then return end
+  local own = io.open(dir .. "/config.json", "r")
+  if own then own:close(); return end
+  local f = io.open(dir .. "/../" .. OLD_ID .. "/config.json", "r")
+  if not f then return end
+  local text = f:read("a"); f:close()
+  local ok, data = pcall(DCT.json.decode, text)
+  if ok and type(data) == "table" and DCT.save_config(data) then DCT.log("settings taken over from DCTMods\\%s", OLD_ID) end
+end)
 local cfg = DCT.config({ price = 45000000, price_west = 30000000, price_office = 20000000, lights = true, scenery = true, live = true, hole = true, sockets = true, mains = true, lang = "auto" })
 
 local MARK = "Mod_OutdoorArea"     -- kept in the save's own list of XP marks
@@ -71,7 +87,8 @@ local TEXT = {
          office_needs = "Needs the Outdoor Area West", only_office = "Only in the hall or the office",
          office_done = "The office is yours. It stands west of the west yard, through the gate in its back fence.",
          hub_done = "The office has its own network hub, under the ops screen.",
-         office_power = "The office has 8 power sockets in its east wall, south of the door: in from outside, out inside." },
+         office_power = "The office has 8 power sockets in its east wall, south of the door: in from outside, out inside.",
+         old_mod = "Area Extension is the new name of Outdoor Area. Remove Outdoor Area in the launcher (or delete the folder DCTMods\\OutdoorArea) and restart the game." },
   de = { done = "Der Außenbereich gehört dir. Die Tür ist in der Ostwand.",
          failed = "Der Außenbereich konnte nicht geöffnet werden. Es wurde nichts bezahlt.", opened = "Der Außenbereich ist offen.",
          sockets_done = "Neue Anschlüsse in der Wand: %s.", power = "%d Strom rechts vom Ops-Bildschirm",
@@ -98,7 +115,8 @@ local TEXT = {
          office_needs = "Braucht den Außenbereich West", only_office = "Nur in der Halle oder im Office",
          office_done = "Das Office gehört dir. Es steht westlich vom Westhof, durch das Tor im hinteren Zaun.",
          hub_done = "Das Office hat einen eigenen Network Hub, unter dem Ops-Bildschirm.",
-         office_power = "Das Office hat 8 Stromanschlüsse in der Ostwand, südlich der Tür: außen rein, innen raus." },
+         office_power = "Das Office hat 8 Stromanschlüsse in der Ostwand, südlich der Tür: außen rein, innen raus.",
+         old_mod = "Area Extension ist der neue Name von Outdoor Area. Entferne Outdoor Area im Launcher (oder lösche den Ordner DCTMods\\OutdoorArea) und starte das Spiel neu." },
 }
 local language = TEXT[cfg.lang] and cfg.lang
 if not language then                 -- "auto": like the game
@@ -1518,6 +1536,10 @@ local function tick()
   local id = gs and ready_world
   if id ~= S.world then reset(id); DCT.log("world: %s", tostring(id and id:match("[^.]+$"))) end
   if not gs or S.failed then return end
+  if DCT.is_loaded(OLD_ID) then                          -- the old folder is still there: it does the same, so this waits
+    if not S.old_told then S.old_told = true; DCT.warn("the old mod %s is loaded too: nothing is built", OLD_ID); say(T.old_mod, "error") end
+    return
+  end
   S.world_obj = gs:GetWorld()
   if not S.hall then                                     -- a guest gets the hall in use a moment later
     local wall, loc = east_wall()

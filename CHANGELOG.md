@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.7.0 – 2026-12-17
+
+- **New name: Area Extension** (formerly Outdoor Area). The mod folder is now `DCTMods\AreaExtension`, the mod id
+  `AreaExtension`. Delete the old folder `DCTMods\OutdoorArea` after updating: while it is there, Area Extension
+  builds nothing and says so. Saves go on as before; the settings of the old folder are taken over on the first start.
+- **The Datacenter Hall's shell, rebuilt.** The game's shell is one model that can't be cut. With the new setting
+  "Real doorway" (on by default) the mod hides it and builds a copy of its walls, roof and ceiling from blocks, with
+  real openings for the doors. Off: the painted doorway and the live view as in 0.6.
+- **Outdoor Area West:** a second fenced yard behind the west wall, through a steel double door that swings open when
+  somebody comes near. $30,000,000 by default, its own card on the Locations page, after the Outdoor Area.
+- **A lorry gate and the loading zone:** a sliding gate in the west yard's north fence. While the yard is yours, the
+  game's freight dock stands in front of it: lorries come in from the north, the gate opens for them, and the BotHub
+  picks up the crates. Without the west yard the dock is back at its place by the west wall.
+- **The office:** a walkable building on the lawn west of the west yard, along a walkway from a gate in the yard's back
+  fence. $20,000,000 by default, its own card. Automatic door, windows, lights. Staff work at the desks and
+  workstations you build in it. It has a copy of the ops screen with the live Agent Ops view, its own network hub and 8
+  power sockets in its east wall (in from outside, out inside). Office furniture (workstations, desks, chairs, sofas,
+  plants, whiteboards, partitions, coffee corner, vending machine) can be built there; outside the hall, nowhere else
+  ("Only in the hall or the office").
+- **The grounds:** a fenced lawn around the office with a park (pond, trees, benches, flowers, paths, lamps) and a car
+  park with cars.
+- **A road and a skyline:** a road runs north from the lorry gate into a city skyline all around the campus. Only
+  scenery: you can't leave the grounds.
+- **Buying only on the Locations page.** The E key at the door and the price sign are gone, and with them the settings
+  `buy_key` and `sign`. The door in the east wall is always there.
+- New settings: `price_west`, `price_office`, `hole`.
+- Fixed: right after loading, the yard's water main and sewer and the office's network hub could be loaded as the parts
+  they are copied from. The mod now prepares them as soon as DCT ModKit has made them.
+- Needs DCT ModKit 0.8.0 or newer, as before.
+
 ## 0.6.1 – 2026-12-16
 
 - **The door stays free:** nothing can be built in front of the door or in the way of its leaf, on either side. The

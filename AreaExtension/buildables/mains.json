@@ -4,7 +4,7 @@
       "id": "OutdoorWaterMain",
       "base": "WaterRepeater",
       "name": "Yard water main",
-      "description": "A second water main, at the back fence of the Outdoor Area. Placed by the Outdoor Area mod.",
+      "description": "A second water main, at the back fence of the Outdoor Area. Placed by the Area Extension mod.",
       "price": 0,
       "refund": 0,
       "unlock_level": 99
@@ -13,7 +13,7 @@
       "id": "OutdoorSewer",
       "base": "DrainRepeater",
       "name": "Yard sewer",
-      "description": "A second sewer, at the back fence of the Outdoor Area. Placed by the Outdoor Area mod.",
+      "description": "A second sewer, at the back fence of the Outdoor Area. Placed by the Area Extension mod.",
       "price": 0,
       "refund": 0,
       "unlock_level": 99
@@ -22,7 +22,7 @@
       "id": "OfficeNetworkHub",
       "base": "NetworkSwitch",
       "name": "Office network hub",
-      "description": "A network hub like the hall's, under the ops screen in the office of the Outdoor Area. Placed by the Outdoor Area mod.",
+      "description": "A network hub like the hall's, under the ops screen in the office of the Outdoor Area. Placed by the Area Extension mod.",
       "price": 0,
       "refund": 0,
       "unlock_level": 99
