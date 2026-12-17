@@ -29,9 +29,20 @@ Sockets.GROUPS = {
   { kind = "drain", part = "DrainRepeater", class = "DCTDrainRepeater", y1 = 787.5, count = 6,
     mark = "Mod_OutdoorArea_Drain", hall = { "CablePort", "InputMark" }, yard = { "InputPort", "OutputMark" } },
 }
+-- 8 power sockets through the office's east wall, south of its door: inputs outside, outputs in the office. The game
+-- does not build there (see mains.lua), so they are spawned and registered with the build manager, for free. Not one of
+-- the hall's groups (Sockets.fitting leaves it out).
+Sockets.OFFICE = { kind = "power", part = "PowerRepeater", class = "DCTPowerRepeater", y1 = -837.5, count = 8,
+  mark = "Mod_OutdoorArea_OfficeSockets", hall = { "CablePort", "OutputMark" }, yard = { "InputPort", "InputMark" },
+  x = -4540, hall_x = -4553, yard_x = -4527, inside = -4540, office = true }
+Sockets.GROUPS[#Sockets.GROUPS + 1] = Sockets.OFFICE
+-- Each group has its wall: x of the repeaters, x of the sockets on the inner (hall_x) and outer (yard_x) face, and the
+-- middle of the wall (inside). The hall's groups share the east wall.
 for _, g in ipairs(Sockets.GROUPS) do
   g.def = DATA:format(g.part, g.part)
   g.y2 = g.y1 + (g.count - 1) * Sockets.STEP
+  g.x, g.hall_x, g.yard_x, g.inside = g.x or Sockets.X, g.hall_x or Sockets.HALL, g.yard_x or Sockets.YARD,
+    g.inside or Sockets.INSIDE
 end
 
 -- What of a repeater stays visible: only its two sockets with their marks. The game switches the status light on
@@ -47,7 +58,7 @@ local function valid(o) return o ~= nil and DCT.valid(o) == true end
 function Sockets.fitting(wall_end)
   local list = {}
   for _, g in ipairs(Sockets.GROUPS) do
-    if not wall_end or g.y2 + Sockets.STEP + 30 <= wall_end then list[#list + 1] = g end
+    if not g.office and (not wall_end or g.y2 + Sockets.STEP + 30 <= wall_end) then list[#list + 1] = g end
   end
   return list
 end
@@ -56,20 +67,21 @@ end
 function Sockets.index(actor)
   local ok, name = pcall(function() return actor:GetClass():GetFName():ToString() end)
   if not ok then return nil end
+  local p
   for _, g in ipairs(Sockets.GROUPS) do
     if name:find(g.part, 1, true) then
-      local p = actor:K2_GetActorLocation()
-      if math.abs(p.X - Sockets.X) > 1 then return nil end
-      local i = (p.Y - g.y1) / Sockets.STEP
-      local k = math.floor(i + 0.5)
-      if math.abs(i - k) * Sockets.STEP > 1 or k < 0 or k >= g.count then return nil end
-      return g, k + 1
+      p = p or actor:K2_GetActorLocation()
+      if math.abs(p.X - g.x) <= 1 then
+        local i = (p.Y - g.y1) / Sockets.STEP
+        local k = math.floor(i + 0.5)
+        if math.abs(i - k) * Sockets.STEP <= 1 and k >= 0 and k < g.count then return g, k + 1 end
+      end
     end
   end
 end
 
-local function put(c, x, yaw)
-  c:K2_SetRelativeLocation({ X = x - Sockets.X, Y = 0, Z = Sockets.HEIGHT }, false, {}, false)
+local function put(c, g, x, yaw)
+  c:K2_SetRelativeLocation({ X = x - g.x, Y = 0, Z = Sockets.HEIGHT }, false, {}, false)
   c:K2_SetRelativeRotation({ Pitch = 0, Yaw = yaw, Roll = 0 }, false, {}, false)
 end
 
@@ -85,18 +97,18 @@ function Sockets.dress(actor)
       c:SetHiddenInGame(true, true)
       pcall(function() c:SetCollisionEnabled(0) end)
       local l = c.RelativeLocation
-      c:K2_SetRelativeLocation({ X = Sockets.INSIDE - Sockets.X, Y = 0, Z = l.Z }, false, {}, false)
+      c:K2_SetRelativeLocation({ X = g.inside - g.x, Y = 0, Z = l.Z }, false, {}, false)
     end
   end
-  for _, n in ipairs(g.yard) do put(actor[n], Sockets.YARD, 0) end      -- faces the yard
-  for _, n in ipairs(g.hall) do put(actor[n], Sockets.HALL, 180) end    -- faces the hall
+  for _, n in ipairs(g.yard) do put(actor[n], g, g.yard_x, 0) end      -- faces the yard (or the office's grounds)
+  for _, n in ipairs(g.hall) do put(actor[n], g, g.hall_x, 180) end    -- faces the hall (or into the office)
   return true
 end
 
 function Sockets.dressed(actor)
   local g = Sockets.index(actor)
   local ok, done = pcall(function()
-    return math.abs(actor[g.yard[1]]:K2_GetComponentLocation().X - Sockets.YARD) < 1 and actor.StatusLed.bHiddenInGame
+    return math.abs(actor[g.yard[1]]:K2_GetComponentLocation().X - g.yard_x) < 1 and actor.StatusLed.bHiddenInGame
   end)
   return ok and done == true
 end
@@ -141,13 +153,38 @@ function Sockets.place(pc, g)
     for i = 1, g.count do
       if not have[i] then
         builder:ServerRequestPlace(def, { Rotation = { X = 0, Y = 0, Z = 0, W = 1 },
-          Translation = { X = Sockets.X, Y = g.y1 + (i - 1) * Sockets.STEP, Z = 0.6 }, Scale3D = { X = 1, Y = 1, Z = 1 } },
+          Translation = { X = g.x, Y = g.y1 + (i - 1) * Sockets.STEP, Z = 0.6 }, Scale3D = { X = 1, Y = 1, Z = 1 } },
           GRID_MODE, nil, nil, 0)
         sent = sent + 1
       end
     end
   end)
   return sent
+end
+
+-- Host only: spawns the missing repeaters of a group at their places on a floor at z and registers them with the build
+-- manager as built, for free, so the game saves them with their cables. Returns how many.
+function Sockets.register(world, g, z)
+  local def = DCT.object(g.def)
+  if not def then error("the " .. g.part .. " is not loaded", 0) end
+  local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+  local cls = ksl:Conv_SoftClassReferenceToClass(def.ActorClass)
+  if not valid(cls) then error("no class for the " .. g.part, 0) end
+  local manager
+  for _, a in ipairs(DCT.find_all("BaquBuildManager")) do if valid(a) then manager = a end end
+  if not manager then error("no build manager", 0) end
+  local have, n = Sockets.find(g), 0
+  for i = 1, g.count do
+    if not have[i] then
+      local a = world:SpawnActor(cls, { X = g.x, Y = g.y1 + (i - 1) * Sockets.STEP, Z = z }, { Pitch = 0, Yaw = 0, Roll = 0 })
+      if not valid(a) then error("could not create the " .. g.part, 0) end
+      local ok, e = pcall(function() manager:RegisterExistingActor(a, def, nil, 0) end)
+      if not ok then a:K2_DestroyActor(); error(e, 0) end
+      Sockets.dress(a)
+      n = n + 1
+    end
+  end
+  return n
 end
 
 return Sockets

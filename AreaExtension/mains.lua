@@ -15,6 +15,9 @@ Mains.LIST = {
   { id = "OutdoorSewer", class = "/Script/AITycoon.DCTSewer", x = 2892.5, y = 912.5 },
 }
 Mains.MARK = "Mod_OutdoorArea_Mains"
+-- The office's network hub: the same idea, with the game's network hub. The build checks refuse it on the ops screen's
+-- console (not on the grid, not on the ground, space blocked), so it is spawned there and handed to the build manager.
+Mains.HUB = { id = "OfficeNetworkHub", class = "/Script/AITycoon.DCTNetworkHub" }
 Mains.BACK = { x1 = 2895, x2 = 2912, y1 = 830, y2 = 1195, z2 = 260 }   -- a wall behind both, in front of the fence
 local GRID_MODE = 1
 local KSL = "/Script/Engine.Default__KismetSystemLibrary"
@@ -26,12 +29,12 @@ local function valid(o) return o ~= nil and DCT.valid(o) == true end
 -- Points the build definitions at the game's water main and sewer, and lets them stand outside the build zone.
 -- The ModKit may make the definitions anew (when the build catalog loads again), so this runs again and again.
 -- Returns how many definitions are ready.
-function Mains.prepare()
+function Mains.prepare(list)
   if not DCT.buildable then return 0 end
   local ksl = StaticFindObject(KSL)
   if not valid(ksl) then return 0 end
   local n = 0
-  for _, m in ipairs(Mains.LIST) do
+  for _, m in ipairs(list or Mains.LIST) do
     local def = DCT.buildable(m.id)
     local class = StaticFindObject(m.class)
     if def and valid(class) then
@@ -69,35 +72,49 @@ local function unlock_row(def)
   return ok and row or nil
 end
 
--- Host only: asks the game to place the missing ones. Returns how many were asked for.
-function Mains.place(pc)
+-- Host only: asks the game to place m at x, y, turned by yaw (0 or 180), for free and from any distance.
+function Mains.request(pc, m, x, y, yaw)
+  local def = DCT.buildable(m.id)
+  if not def then error(m.id .. " is not ready", 0) end
   local builder = pc:GetBuilder()
   local s = StaticFindObject("/Script/BaquBuild.Default__BaquBuildSettings")
   local was = valid(s) and s.MaxBuildDistance
   if was then s.MaxBuildDistance = 1000000 end
-  local ok, sent = pcall(function()
-    local n = 0
-    for _, m in ipairs(Mains.LIST) do
-      local def = DCT.buildable(m.id)
-      if not def then error(m.id .. " is not ready", 0) end
-      if Mains.placed(m) == 0 then
-        local row = unlock_row(def)
-        local level = row and row.Level
-        if level then row.Level = 1 end
-        local sent, e = pcall(function()
-          builder:ServerRequestPlace(def, { Rotation = { X = 0, Y = 0, Z = 1, W = 0 },
-            Translation = { X = m.x, Y = m.y, Z = 0.6 }, Scale3D = { X = 1, Y = 1, Z = 1 } }, GRID_MODE, nil, nil, 0)
-        end)
-        if level then row.Level = level end
-        if not sent then error(e, 0) end
-        n = n + 1
-      end
-    end
-    return n
+  local row = unlock_row(def)
+  local level = row and row.Level
+  if level then row.Level = 1 end
+  local rot = yaw == 180 and { X = 0, Y = 0, Z = 1, W = 0 } or { X = 0, Y = 0, Z = 0, W = 1 }
+  local sent, e = pcall(function()
+    builder:ServerRequestPlace(def, { Rotation = rot, Translation = { X = x, Y = y, Z = 0.6 }, Scale3D = { X = 1, Y = 1, Z = 1 } },
+      GRID_MODE, nil, nil, 0)
   end)
+  if level then row.Level = level end
   if was then s.MaxBuildDistance = was end
-  if not ok then error(sent, 0) end
-  return sent
+  if not sent then error(e, 0) end
+end
+
+-- Host only: spawns m at x, y, z, turned by yaw, and registers it with the build manager as a built m, for free. The
+-- game then saves it like anything built, cables included.
+function Mains.register(world, m, x, y, z, yaw)
+  local def = DCT.buildable(m.id)
+  if not def then error(m.id .. " is not ready", 0) end
+  local manager
+  for _, a in ipairs(DCT.find_all("BaquBuildManager")) do if valid(a) then manager = a end end
+  if not manager then error("no build manager", 0) end
+  local a = world:SpawnActor(StaticFindObject(m.class), { X = x, Y = y, Z = z }, { Pitch = 0, Yaw = yaw, Roll = 0 })
+  if not valid(a) then error("could not create " .. m.class, 0) end
+  local ok, e = pcall(function() manager:RegisterExistingActor(a, def, nil, 0) end)
+  if not ok then a:K2_DestroyActor(); error(e, 0) end
+  return a
+end
+
+-- Host only: asks the game to place the missing yard mains. Returns how many were asked for.
+function Mains.place(pc)
+  local n = 0
+  for _, m in ipairs(Mains.LIST) do
+    if Mains.placed(m) == 0 then Mains.request(pc, m, m.x, m.y, 180); n = n + 1 end
+  end
+  return n
 end
 
 -- The game keeps one water budget, on its own water main: it counts the coolers on both mains there (seen in game,

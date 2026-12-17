@@ -17,6 +17,15 @@
       "price": 0,
       "refund": 0,
       "unlock_level": 99
+    },
+    {
+      "id": "OfficeNetworkHub",
+      "base": "NetworkSwitch",
+      "name": "Office network hub",
+      "description": "A network hub like the hall's, under the ops screen in the office of the Outdoor Area. Placed by the Outdoor Area mod.",
+      "price": 0,
+      "refund": 0,
+      "unlock_level": 99
     }
   ]
 }

@@ -1,16 +1,15 @@
 -- The "Outdoor Area" card on the game's Locations page (Company menu), below the Milestones card, in the look of
 -- that card. UE4SS can't bind to a button's own click event, so a click is a left mouse press while the button is
 -- under the mouse. The way of adding the card follows "The Office" by p0st21 (MIT License, see LICENSE-TheOffice.txt).
+-- Card.new(prefix) makes one card; each card has its own prefix for the names of its widgets.
 local Card = {}
 
-local PREFIX = "OutdoorArea_Card"
-local W = nil                 -- { page, root, title, meta, button, label, shown = {} }
 local count = 0
 
 -- Also false for an object that was destroyed: IsValid() still accepts those for up to a minute.
 local function valid(o) return o ~= nil and DCT.valid(o) == true end
 
-local function new(class, outer)
+local function new(PREFIX, class, outer)
   count = count + 1
   -- Names must be unique within their outer, or the game can crash.
   local o = StaticConstructObject(StaticFindObject(class), outer, FName(string.format("%s%d_%d", PREFIX, os.time() % 100000, count)))
@@ -56,7 +55,9 @@ local function page()
   end
 end
 
-local function build(p, title_text)
+local function build(self, p, title_text)
+  local PREFIX = self.prefix
+  local function new_(class, outer) return new(PREFIX, class, outer) end
   local milestones = p.MilestoneCard
   local column = milestones:GetParent()
   local outer = column:GetOuter()
@@ -69,18 +70,18 @@ local function build(p, title_text)
   pcall(function() meta_like = p.MilestoneRows[1].MetaText end)
   if not valid(meta_like) then meta_like = nil end
 
-  local root = new("/Script/UMG.Border", outer)
+  local root = new_("/Script/UMG.Border", outer)
   pcall(function() root:SetBrush(milestones.Background) end)
   pcall(function() root:SetBrushColor(milestones.BrushColor) end)
   pcall(function() root:SetPadding(milestones.Padding) end)
-  local row = new("/Script/UMG.HorizontalBox", outer)
+  local row = new_("/Script/UMG.HorizontalBox", outer)
   root:SetContent(row)
 
-  local texts = new("/Script/UMG.VerticalBox", outer)
-  local title = new("/Script/UMG.TextBlock", outer)
+  local texts = new_("/Script/UMG.VerticalBox", outer)
+  local title = new_("/Script/UMG.TextBlock", outer)
   style_like(title, title_like)
   title:SetText(FText(title_text))
-  local meta = new("/Script/UMG.TextBlock", outer)
+  local meta = new_("/Script/UMG.TextBlock", outer)
   style_like(meta, meta_like or title_like, not meta_like and 13 or nil)
   pcall(function() meta:SetAutoWrapText(true) end)
   texts:AddChildToVerticalBox(title)
@@ -91,9 +92,9 @@ local function build(p, title_text)
   pcall(function() ts:SetVerticalAlignment(2) end)
 
   local button = nil
-  pcall(function() button = new("/Script/AITycoon.DCTStyledButton", outer); button:SetKind(0) end)
-  if not valid(button) then button = new("/Script/UMG.Border", outer) end    -- plain, but still clickable
-  local label = new("/Script/UMG.TextBlock", outer)
+  pcall(function() button = new_("/Script/AITycoon.DCTStyledButton", outer); button:SetKind(0) end)
+  if not valid(button) then button = new_("/Script/UMG.Border", outer) end    -- plain, but still clickable
+  local label = new_("/Script/UMG.TextBlock", outer)
   style_like(label, title_like, 14)
   pcall(function() label:SetVisibility(3) end)                               -- the button gets the mouse
   local inner = button:SetContent(label)
@@ -103,17 +104,21 @@ local function build(p, title_text)
 
   local slot = column:AddChildToVerticalBox(root)
   pcall(function() slot:SetPadding(milestones.Slot.Padding) end)
-  W = { page = p, root = root, title = title, meta = meta, button = button, label = label, shown = {} }
+  self.w = { page = p, root = root, title = title, meta = meta, button = button, label = label, shown = {} }
   DCT.log("card added to the Locations page%s", title_like and "" or " (plain look)")
 end
 
+local Methods = {}
+
 -- state: { title = text, meta = text, button = text or nil, enabled = bool }
-function Card.update(state)
+function Methods:update(state)
   local p = page()
   if not p then return end
+  local W = self.w
   if not W or W.page:GetAddress() ~= p:GetAddress() or not valid(W.root) then
-    W = nil
-    build(p, state.title)
+    self.w = nil
+    build(self, p, state.title)
+    W = self.w
   end
   local s = W.shown
   if s.meta ~= state.meta then s.meta = state.meta; W.meta:SetText(FText(state.meta)) end
@@ -128,13 +133,16 @@ function Card.update(state)
 end
 
 -- True if the button is under the mouse, shown and enabled.
-function Card.button_hovered()
+function Methods:button_hovered()
+  local W = self.w
   if not W or not valid(W.button) or not W.shown.vis or not W.shown.enabled then return false end
   local ok, r = pcall(function() return W.root:IsVisible() and W.button:IsHovered() end)
   return ok and r == true
 end
 
 -- Forget the widgets, untouched (another world was loaded).
-function Card.reset() W = nil end
+function Methods:reset() self.w = nil end
+
+function Card.new(prefix) return setmetatable({ prefix = prefix }, { __index = Methods }) end
 
 return Card
