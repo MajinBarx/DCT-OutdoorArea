@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3 – 2026-12-17
+
+- Fixed: the doorways in the hall's walls flickered, inside and outside. The game showed the hall's own walls again
+  now and then, over the rebuilt ones with the openings; now they stay hidden.
+
 ## 0.7.2 – 2026-12-17
 
 - **What the mod places can no longer be sold.** "Sell all" sold the wall connections, the office's power sockets,

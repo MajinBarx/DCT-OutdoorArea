@@ -542,7 +542,7 @@ local function remove_copy()
   local c = S.copy
   if not c then return end
   for _, a in ipairs(c.actors or {}) do if valid(a) then a:K2_DestroyActor() end end
-  if valid(c.shell) then c.shell:SetVisibility(true, false) end
+  if valid(c.shell) then c.shell:SetHiddenInGame(false, false); c.shell:SetVisibility(true, false) end
   S.copy = nil
 end
 
@@ -581,6 +581,9 @@ local function build_copy(loc)
   end, holes, west)
   S.actors = yard
   if not ok then remove_copy(); error(e, 0) end
+  -- The game switches the shell's visibility back on now and then, which made the doorways flicker (reported
+  -- 2026-12-17, inside and outside). Hidden in game too, which the game leaves alone, as with the sockets' lights.
+  shell:SetHiddenInGame(true, false)
   shell:SetVisibility(false, false)
   DCT.log("hall rebuilt with a real doorway, %d objects%s", #copy.actors, office and ", The Office's door open too" or "")
 end
